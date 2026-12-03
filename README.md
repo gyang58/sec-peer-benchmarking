@@ -194,8 +194,8 @@ Things to try:
    companies and years.
 
 **Numbers & chart** setting in Boardroom Brief:
-- *Keywords (no AI)* (default): matches the question to one of 9 tested SQL templates.
-- *Keywords, then AI*: tries the keyword rules first and uses one LLM call only when they
+- *Keywords (no AI)*: matches the question to one of 9 tested SQL templates.
+- *Keywords, then AI (default)*: tries the keyword rules first and uses one LLM call only when they
   find nothing.
 - *AI plans / writes SQL*: the model chooses a template or writes its own read-only query.
 
