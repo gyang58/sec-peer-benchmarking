@@ -809,7 +809,7 @@ def render_filings_qa(selected, year_range, db):
                              default=["10-K", "10-Q", "8-K"], key="qa_forms")
     collection = col2.selectbox("Chunking strategy",
                                 ["filings_section", "filings_fixed"], key="qa_collection")
-    planner = col3.selectbox("Numbers & chart", list(PLANNER_LABELS),
+    planner = col3.selectbox("Numbers & chart", list(PLANNER_LABELS), index=1,
                              format_func=PLANNER_LABELS.get, key="qa_planner",
                              help="How the question becomes a SQL query. "
                                   "'Keywords' uses no AI.")
