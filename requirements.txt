@@ -1,0 +1,16 @@
+# Python 3.11+ (developed on 3.14).  pip install -r requirements.txt
+
+# Streamlit app (app/)
+streamlit>=1.40            # 1.40+ for the pill-style mode switch; older versions fall back to a radio
+altair>=5.0
+pandas>=2.2
+mysql-connector-python>=8.0
+openai>=1.60               # Boardroom Brief answers (reasoning_effort parameter)
+qdrant-client>=1.10        # filing search (query_points)
+sentence-transformers>=3.0 # bge-small-en-v1.5 query embeddings
+
+# Extract / load pipeline (pipeline/)
+requests>=2.31
+sqlalchemy>=2.0
+pymysql>=1.1
+jupyterlab

@@ -1,0 +1,77 @@
+# ICE peer benchmarking project - shared Qdrant settings + search helper
+# Bo Yang
+#
+# Used by load_qdrant.py (to upload) and by the Streamlit app (to search), so both sides
+# always use the same model, query prefix and field names.
+#
+# Connection details come from environment variables (never put them in code):
+#   export QDRANT_URL="https://xxxx.us-east-1-0.aws.cloud.qdrant.io:6333"
+#   export QDRANT_API_KEY="..."
+#
+# In Streamlit:
+#   from qdrant_search import get_client, get_model, search
+#   hits = search(get_client(), get_model(), "What reasons did ICE give for acquiring MarketAxess?",
+#                 tickers=["ICE"])
+#   for h in hits: print(h["score"], h["ticker"], h["form"], h["filing_date"], h["text"][:200])
+
+import os
+
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
+VECTOR_SIZE = 384
+DISTANCE = "Cosine"
+# bge models want this prefix on QUESTIONS only (chunks were embedded without it)
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+
+COLLECTION_SECTION = "filings_section"   # strategy A (main)
+COLLECTION_FIXED = "filings_fixed"       # strategy B (comparison)
+
+KEYWORD_FIELDS = ["ticker", "form", "section", "items", "fp", "mongo_id", "accession_number", "strategy"]
+INTEGER_FIELDS = ["fiscal_year", "filing_date_int"]
+
+def get_client():
+    from qdrant_client import QdrantClient
+    return QdrantClient(url=os.environ["QDRANT_URL"], api_key=os.environ.get("QDRANT_API_KEY"), timeout=60)
+
+
+def get_model():
+    from sentence_transformers import SentenceTransformer
+    model = SentenceTransformer(MODEL_NAME)
+    model.max_seq_length = 512
+    return model
+
+
+def embed_query(model, question):
+    return model.encode(QUERY_PREFIX + question, normalize_embeddings=True).tolist()
+
+
+def build_filter(ticker=None, forms=None, sections=None, items=None, year_from=None, year_to=None):
+    from qdrant_client import models
+    must = []
+    if ticker:
+        must.append(models.FieldCondition(key="ticker", match=models.MatchValue(value=ticker)))
+    if forms:
+        must.append(models.FieldCondition(key="form", match=models.MatchAny(any=list(forms))))
+    if sections:
+        must.append(models.FieldCondition(key="section", match=models.MatchAny(any=list(sections))))
+    if items:
+        must.append(models.FieldCondition(key="items", match=models.MatchAny(any=list(items))))
+    if year_from or year_to:
+        must.append(models.FieldCondition(key="fiscal_year", range=models.Range(gte=year_from, lte=year_to)))
+    return models.Filter(must=must) if must else None
+
+
+def search(client, model, question, tickers=None, k=5, collection=COLLECTION_SECTION, **filters):
+    # With several tickers, search once per ticker and merge, so one company can't take
+    # all the top results (e.g. "How do ICE and Nasdaq describe their AI strategy?").
+    vector = embed_query(model, question)
+    hits = []
+    for ticker in (tickers or [None]):
+        result = client.query_points(collection_name=collection, query=vector, limit=k,
+                                     query_filter=build_filter(ticker=ticker, **filters),
+                                     with_payload=True)
+        for point in result.points:
+            row = dict(point.payload)
+            row["score"] = point.score
+            hits.append(row)
+    hits.sort(key=lambda h: -h["score"])
+    return hits
