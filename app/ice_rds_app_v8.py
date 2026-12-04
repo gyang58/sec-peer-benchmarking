@@ -946,12 +946,6 @@ def years_caption(asked, data_result, search_years, year_range):
 
 def render_filings_qa(selected, year_range, db):
     st.subheader("Boardroom Brief")
-    st.caption("Briefing-ready answers on ICE and its peers: numbers from our RDS "
-               "warehouse [Data] and reasons cited to the SEC filings [Source N]. "
-               "Uses the companies and years selected in the sidebar unless the "
-               "question names others (tickers in capitals, e.g. JPM, or names like "
-               "Moody's). Years named in a question (\"since 2020\") are used for "
-               "both the numbers and the filings, and the sidebar moves to them.")
 
     if SHOW_COLLECTION_PICKER:
         col1, col2, col3 = st.columns(3)
