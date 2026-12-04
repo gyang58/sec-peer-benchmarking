@@ -904,10 +904,12 @@ def years_caption(asked, data_result, search_years, year_range):
     """One line under the answer when the question's years differ from the sidebar."""
     if not asked[2] and tuple(search_years) == tuple(year_range):
         return ""
-    text = f"Years from your question: {search_years[0]}–{search_years[1]}"
+    def span(years):
+        return str(years[0]) if years[0] == years[1] else f"{years[0]}–{years[1]}"
+    text = ("Years from your question: " if asked[2] else "Years used: ") + span(search_years)
     used = (data_result or {}).get("years")
     if used and None not in used and tuple(used) != tuple(search_years):
-        text += f" (10-K figures available for {used[0]}–{used[1]})"
+        text += f" (10-K figures available for {span(used)})"
     if SYNC_SIDEBAR_YEARS and asked[2]:
         text += ". The sidebar now shows these years."
     else:
