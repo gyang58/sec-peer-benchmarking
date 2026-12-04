@@ -340,10 +340,10 @@ FAQ_QUESTIONS = [
 ]
 
 ANSWER_SKELETON = (
-    "Lay out the answer as: (1) one-sentence direct answer; "
-    "(2) 'Numbers:' up to 4 bullets with the key figures from [Data]; "
-    "(3) 'Why:' up to 3 bullets with reasons from the filing excerpts; "
-    "skip a part if its context is missing. Keep it under 150 words."
+    "Lay out the answer as: start with a single sentence that answers the question directly "
+    "(no label or heading before it, no numbering); then 'Numbers:' with up to 4 bullets of "
+    "key figures from [Data]; then 'Why:' with up to 3 bullets of reasons from the filing "
+    "excerpts. Skip a section if its context is missing. Keep it under 150 words."
 )
 
 
