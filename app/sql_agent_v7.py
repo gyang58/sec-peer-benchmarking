@@ -915,11 +915,15 @@ Companies in the warehouse (tickers): {ALLOWED_TICKERS}
 Default companies (sidebar): {selected}. Default years: {year_range[0]}-{year_range[1]}.
 {_years_line(years)}
 "Peers" means the sidebar companies unless the question names others.
-"Since <year>", "to now" and "to date" mean through the LATEST year with data: in
-template params set year_to (and year) to {LATEST_YEAR}; in your own SQL put no upper
-bound on the year.
-If the metric asked for is not in the list and you use a different one, say so in
-"substitution" (e.g. "EBITDA isn't tracked; showing Operating Income"); otherwise null.
+When the question asks what money goes to, a breakdown, or several kinds of something
+(e.g. investing: capex, capitalized software, acquisitions; cash returned: buybacks and
+dividends), write your own SQL with one column per metric. A single-metric template is
+NOT enough for these; use a template only when one metric answers the question.
+"Since <year>", "to now" and "to date" mean through the LATEST year with data (if you
+use a template, set year_to to {LATEST_YEAR}; in your own SQL put no upper year bound).
+"substitution": only when ONE specific metric the question names is not in the list and
+you show another instead (e.g. "EBITDA isn't tracked; showing Operating Income");
+otherwise null. Never narrow a breakdown to one metric to avoid a substitution.
 Use only those tickers and metric names exactly as listed.
 Always include ticker and fiscal_year (when relevant) in generated SQL.
 
@@ -953,8 +957,8 @@ def _years_line(years):
         return ""
     year_from, year_to, _ = years
     if year_to == LATEST_YEAR:
-        return (f"The question asks for {year_from} through the latest year: use "
-                f"year_from {year_from} and year_to {LATEST_YEAR} (no upper bound in SQL).")
+        return (f"The question asks for {year_from} through the latest year (template: "
+                f"year_from {year_from}, year_to {LATEST_YEAR}; own SQL: no upper bound).")
     return (f"The question asks for {year_from}-{year_to}: use exactly these years "
             "(not the default years).")
 
