@@ -697,6 +697,21 @@ def test_focus_search():
     a = {"accession_number": "1", "text": "same"}
     assert focus_search.merge_hits([a], [dict(a), {"accession_number": "2", "text": "x"}]) \
         == [a, {"accession_number": "2", "text": "x"}]
+
+    # The chart-type dropdown keeps the planner's column (it used to fall back to the
+    # LAST numeric column, e.g. dividends_paid_usd instead of investing_cash_flow_usd)
+    df = pd.DataFrame({"ticker": ["ICE", "ICE", "CME", "CME"], "fiscal_year": [2020, 2021] * 2,
+                       "investing_cash_flow_usd": [-1e10, -7e8, -1.7e8, 5e7],
+                       "dividends_paid_usd": [6e8, 7e8, 1e9, 1.1e9]})
+    r = {"data": df, "template": "generated", "params": {},
+         "chart": {"type": "area", "x": "fiscal_year", "y": "investing_cash_flow_usd",
+                   "color": "ticker"}}
+    for kind in ("area", "line", "grouped_bar"):
+        spec, _ = chat_charts.prepare(r, kind)
+        assert spec["y"] == "investing_cash_flow_usd", (kind, spec)
+    assert not sql_agent._real_substitution("None — query uses available metrics.")
+    assert not sql_agent._real_substitution("N/A")
+    assert sql_agent._real_substitution("EBITDA isn't tracked; showing Operating Income.")
     print("numbers -> targeted filing searches: ok")
 
 
