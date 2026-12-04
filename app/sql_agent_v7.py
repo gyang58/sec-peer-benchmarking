@@ -18,6 +18,9 @@ Read-only: nothing in this file writes to RDS.
 v7.1 (Dec 2026):
   - "since 2022", "to now", "to date" run through the latest year with 10-K data
     (LATEST_YEAR placeholder, replaced in get_data), not the sidebar's end year.
+  - question_years() reads the years once; get_data and the app's filing search both
+    use them, and result["years"] is what the numbers cover (the app moves the
+    sidebar there). Generated SQL reports the years it actually returned.
   - result["notes"] says when a metric is substituted (no metric named -> Revenue,
     net margin -> operating margin, an AI-chosen metric that isn't tracked, ICE's
     gross profit supplement). The app shows them and passes them to the answer.
@@ -70,6 +73,7 @@ v5 changes (from v4):
 """
 import json
 import re
+from datetime import date
 
 import mysql.connector
 import pandas as pd
@@ -816,12 +820,24 @@ def _find_years(text, year_range):
     return year_range[0], year_range[1], False
 
 
-def rule_plan(question, metrics, selected, year_range):
+def _normalize(question):
+    return re.sub(r"['’]", "", re.sub(r"['’]s\b", "", question.lower()))
+
+
+def question_years(question, year_range):
+    """(year_from, year_to, explicit) asked for in the question; the sidebar's years when
+    it names none. year_to may be LATEST_YEAR ("since 2020", "to date"). The app parses
+    once and gives the result to get_data and to the filing search, so both use the
+    same years."""
+    return _find_years(_normalize(question), year_range)
+
+
+def rule_plan(question, metrics, selected, year_range, years=None):
     """Keyword planner: no AI. Returns the same dict shape as plan()."""
-    text = re.sub(r"['’]", "", re.sub(r"['’]s\b", "", question.lower()))
+    text = _normalize(question)
     tickers = _find_tickers(question, text, selected) or list(selected)
     metric, phrase = _find_metric(text, metrics)
-    year_from, year_to, explicit_years = _find_years(text, year_range)
+    year_from, year_to, explicit_years = years or _find_years(text, year_range)
     # v6: look for question/chart words OUTSIDE the metric's own name, so
     # "Share-Based Compensation" doesn't ask for a pie ("share") and
     # "Total Costs and Expenses" doesn't count as "total".
@@ -875,7 +891,7 @@ def rule_plan(question, metrics, selected, year_range):
 # ---------------------------------------------------------------------------
 # 5b. Planning WITH AI
 # ---------------------------------------------------------------------------
-def _plan_prompt(metrics, selected, year_range, db_context=None):
+def _plan_prompt(metrics, selected, year_range, db_context=None, years=None):
     templates = "\n".join(
         f'- "{tid}": {t["description"]} Params: {t["params"]}'
         for tid, t in TEMPLATES.items())
@@ -897,6 +913,7 @@ Ready-made templates (prefer one when it fits):
 
 Companies in the warehouse (tickers): {ALLOWED_TICKERS}
 Default companies (sidebar): {selected}. Default years: {year_range[0]}-{year_range[1]}.
+{_years_line(years)}
 "Peers" means the sidebar companies unless the question names others.
 "Since <year>", "to now" and "to date" mean through the LATEST year with data: in
 template params set year_to (and year) to {LATEST_YEAR}; in your own SQL put no upper
@@ -930,13 +947,25 @@ Use "template" + "params" when a template fits; otherwise write "sql".
 If the question needs no numbers, set needs_data false and leave the rest null."""
 
 
-def plan(client, question, metrics, selected, year_range, db_context=None):
+def _years_line(years):
+    """The years already read from the question, for the AI planner (or nothing)."""
+    if not years or not years[2]:
+        return ""
+    year_from, year_to, _ = years
+    if year_to == LATEST_YEAR:
+        return (f"The question asks for {year_from} through the latest year: use "
+                f"year_from {year_from} and year_to {LATEST_YEAR} (no upper bound in SQL).")
+    return (f"The question asks for {year_from}-{year_to}: use exactly these years "
+            "(not the default years).")
+
+
+def plan(client, question, metrics, selected, year_range, db_context=None, years=None):
     response = client.chat.completions.create(
         model=PLAN_MODEL,
         reasoning_effort="minimal",
         response_format={"type": "json_object"},
         messages=[{"role": "system", "content":
-                   _plan_prompt(metrics, selected, year_range, db_context)},
+                   _plan_prompt(metrics, selected, year_range, db_context, years)},
                   {"role": "user", "content": question}])
     return json.loads(response.choices[0].message.content)
 
@@ -984,49 +1013,57 @@ PLANNERS = {
 }
 
 
-def _last_year(df):
-    """Highest fiscal_year in a generated-SQL result (0 if none)."""
+def _year_span(df):
+    """(first, last) fiscal_year in a generated-SQL result, or (None, None)."""
     if "fiscal_year" not in df.columns:
-        return 0
+        return None, None
     years = pd.to_numeric(df["fiscal_year"], errors="coerce").dropna()
-    return int(years.max()) if len(years) else 0
+    return (int(years.min()), int(years.max())) if len(years) else (None, None)
 
 
 def _truncation_note(df):
     return f" (first {MAX_ROWS:,} rows only)" if df.attrs.get("truncated") else ""
 
 
-def get_data(client, db, question, selected, year_range, planner="rules"):
+def get_data(client, db, question, selected, year_range, planner="rules", years=None):
     """Returns a dict: needs_filings, data (DataFrame or None), sql, how, error,
-    template, params, planner, chart."""
+    template, params, planner, chart, notes, years.
+    years: question_years() result (parsed here if not given). result["years"] is the
+    (year_from, year_to) the numbers actually cover, or None when no SQL ran."""
     metrics = list_metrics(db["host"], db["user"], db["password"], db["database"])
     selected = ordered_tickers(selected or COMPANY_ORDER)
+    years = years or question_years(question, year_range)
+    # the question's years replace the sidebar's as defaults for every planner
+    asked_range = (years[0], years[1]) if years[2] else tuple(year_range)
     db_context = None
 
     used = "rules"
     if planner in ("rules", "rules_then_ai"):
-        p = rule_plan(question, metrics, selected, year_range)
+        p = rule_plan(question, metrics, selected, year_range, years)
         if not p.get("needs_data") and planner == "rules_then_ai" and client is not None:
             db_context = database_context(db)
-            p, used = plan(client, question, metrics, selected, year_range, db_context), "ai"
+            p, used = plan(client, question, metrics, selected, year_range, db_context,
+                           years), "ai"
     else:
         if client is None:
             raise ValueError("The AI planner needs an OpenAI client.")
         db_context = database_context(db)
-        p, used = plan(client, question, metrics, selected, year_range, db_context), "ai"
+        p, used = plan(client, question, metrics, selected, year_range, db_context,
+                       years), "ai"
 
     result = {"needs_filings": p.get("needs_filings", True), "data": None,
               "sql": None, "how": None, "error": None,
               "template": None, "params": None, "planner": used,
               "chart": _clean_chart(p.get("chart")),
               # metric substitutions, shown under the chart and passed to the answer
-              "notes": [str(p["substitution"])] if p.get("substitution") else []}
+              "notes": [str(p["substitution"])] if p.get("substitution") else [],
+              "years": None}
     if not p.get("needs_data"):
         return result
 
     if p.get("template") in TEMPLATES:
         template = p["template"]
-        params = _clean_params(template, p.get("params"), selected, year_range, metrics,
+        params = _clean_params(template, p.get("params"), selected, asked_range, metrics,
                                result["notes"])
         bound_metric = params.get("metric") or resolve_metric("Revenue", metrics) or "Revenue"
         bounds = year_bounds(db["host"], db["user"], db["password"], db["database"],
@@ -1034,7 +1071,7 @@ def get_data(client, db, question, selected, year_range, planner="rules"):
         # "since 2022" / "to date": LATEST_YEAR -> last year with data for these companies
         to_latest = [k for k in ("year_from", "year_to", "year")
                      if params.get(k) == LATEST_YEAR]
-        last_year = bounds[1] if bounds else year_range[1]
+        last_year = bounds[1] if bounds else min(year_range[1], date.today().year)
         for key in to_latest:
             params[key] = last_year
         asked = dict(params)
@@ -1055,6 +1092,8 @@ def get_data(client, db, question, selected, year_range, planner="rules"):
             result["chart"] = dict(TEMPLATES[template]["chart"])
         if template == "margin_of":
             result["chart"]["title"] = f"{params['metric']} as % of revenue"
+        result["years"] = (params.get("year_from", params.get("year")),
+                           params.get("year_to", params.get("year")))
         result.update(data=df, sql=sql, template=template, params=params,
                       how=f"Template ({used}): {template} {params}{note}"
                           f"{_truncation_note(df)}")
@@ -1070,10 +1109,13 @@ def get_data(client, db, question, selected, year_range, planner="rules"):
             df = _run(db, sql.strip().rstrip(";"))
             tickers = [t for t in df["ticker"].unique() if t in ALLOWED_TICKERS] \
                 if "ticker" in df.columns else []
+            first, last = _year_span(df)
+            years_used = (first or asked_range[0],
+                          last or min(asked_range[1], date.today().year))
+            result["years"] = years_used
             result.update(data=df, sql=sql, template="generated",
                           params={"tickers": ordered_tickers(tickers) or selected,
-                                  "year_from": year_range[0],
-                                  "year_to": max(year_range[1], _last_year(df))},
+                                  "year_from": years_used[0], "year_to": years_used[1]},
                           how="Generated SQL" + (" (repaired once)" if attempt else "")
                               + _truncation_note(df))
             return result

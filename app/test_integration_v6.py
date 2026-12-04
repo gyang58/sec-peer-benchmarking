@@ -300,6 +300,16 @@ def test_planner():
     check_plan("ICE revenue 2023 to now", "metric_by_year", ["ICE"], (2023, sql_agent.LATEST_YEAR))
     check_plan("ICE revenue to date", "metric_by_year", ["ICE"], (YEARS[0], sql_agent.LATEST_YEAR))
     check_plan("ICE revenue from 2023", "metric_by_year", ["ICE"], (2023, YEARS[1]))
+    # one parser for the SQL side and the filing search
+    L = sql_agent.LATEST_YEAR
+    for question, years in [
+            ("How much are ICE and its peers spending on investing? Since 2020", (2020, L, True)),
+            ("How has Nasdaq performed since the acquisition of Calypso in 2020?", (2020, L, True)),
+            ("From the acquisition of Calypso in 2020 to now, how has Nasdaq done?",
+             (2020, L, True)),
+            ("ICE revenue in 2024", (2024, 2024, True)),
+            ("What drove ICE's revenue?", (YEARS[0], YEARS[1], False))]:
+        assert sql_agent.question_years(question, YEARS) == years, (question, years)
     check_plan("How much did Nasdaq and CME revenue grow from 2022 to 2025?",
                "change_between_years", ["NDAQ", "CME"], (2022, 2025), "Revenue")
     check_plan("Who had the highest net income in 2024?",
@@ -563,6 +573,23 @@ def test_ai_paths():
                  "substitution": "EBITDA isn't tracked; showing Operating Income."})
     r = sql_agent.get_data(ai, DB, "ICE EBITDA", SELECTED, YEARS, planner="ai")
     assert r["notes"] == ["EBITDA isn't tracked; showing Operating Income."], r["notes"]
+
+    # The AI planner is told the question's years, and generated SQL reports the years
+    # it returned (not the sidebar's), so the filing search and sidebar can follow them.
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": None,
+                 "sql": "SELECT ticker, YEAR(period_end) AS fiscal_year, fact_value "
+                        "FROM fact_metric_annual WHERE canonical_name = 'Revenue' "
+                        "AND form = '10-K' AND ticker = 'ICE'"})
+    r = sql_agent.get_data(ai, DB, "ICE investing since 2020", SELECTED, YEARS, planner="ai")
+    prompt = ai.calls[0]["messages"][0]["content"]
+    assert "The question asks for 2020 through the latest year" in prompt
+    first = int(chat_charts.to_numbers(r["data"])["fiscal_year"].min())
+    assert r["years"] == (first, 2025) and r["params"]["year_from"] == first, r["years"]
+
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": "metric_by_year",
+                 "params": {"metric": "Revenue", "tickers": ["ICE"]}, "sql": None})
+    r = sql_agent.get_data(ai, DB, "ICE revenue 2023 to 2024", SELECTED, YEARS, planner="ai")
+    assert r["years"] == (2023, 2024), r["years"]    # question years fill the gaps
     prompt = ai.calls[0]["messages"][0]["content"]
     assert "fact_metric_annual" in prompt and "v_metric_resolved" in prompt
     assert "Metric dictionary" in prompt

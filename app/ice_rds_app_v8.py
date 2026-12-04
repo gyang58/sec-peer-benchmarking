@@ -74,6 +74,7 @@ DEFAULT_GROUP = "ICE and original trading peers"
 MAX_SEARCH_TICKERS = 6              # filing search runs once per company; keep it quick
 QDRANT_COLLECTION = COLLECTION_FIXED   # chunking strategy used by Boardroom Brief
 SHOW_COLLECTION_PICKER = False         # True shows the "Chunking strategy" selector (testing)
+SYNC_SIDEBAR_YEARS = True   # a question naming years ("since 2020") moves the sidebar there
 ANSWER_MODEL = "gpt-5-mini"         # writes the Boardroom Brief answer ("gpt-5-nano" = faster)
 MAX_DATA_ROWS = 80                  # rows of [Data] the answer model sees
 
@@ -881,13 +882,47 @@ CITATION_RULES = (
     "yet (not that the filings don't say). ")
 
 
+def answer_years(asked, data_result, year_range):
+    """The one (year_from, year_to) the filing search and the sidebar use.
+    Years named in the question win ("since 2020" -> 2020 to the slider's last year, so
+    the newest 10-Qs and 8-Ks are searched too); otherwise the sidebar's, widened to any
+    years the AI planner chose for the numbers."""
+    lo, hi = YEAR_BOUNDS
+    year_from, year_to, explicit = asked
+    if explicit:
+        years = (year_from, hi if year_to == sql_agent.LATEST_YEAR else year_to)
+    else:
+        years = tuple(year_range)
+        used = (data_result or {}).get("years")
+        if used and None not in used:
+            years = (min(years[0], used[0]), max(years[1], used[1]))
+    years = tuple(min(max(int(y), lo), hi) for y in years)
+    return (min(years), max(years))
+
+
+def years_caption(asked, data_result, search_years, year_range):
+    """One line under the answer when the question's years differ from the sidebar."""
+    if not asked[2] and tuple(search_years) == tuple(year_range):
+        return ""
+    text = f"Years from your question: {search_years[0]}–{search_years[1]}"
+    used = (data_result or {}).get("years")
+    if used and None not in used and tuple(used) != tuple(search_years):
+        text += f" (10-K figures available for {used[0]}–{used[1]})"
+    if SYNC_SIDEBAR_YEARS and asked[2]:
+        text += ". The sidebar now shows these years."
+    else:
+        text += f". Sidebar: {year_range[0]}–{year_range[1]}."
+    return text
+
+
 def render_filings_qa(selected, year_range, db):
     st.subheader("Boardroom Brief")
     st.caption("Briefing-ready answers on ICE and its peers: numbers from our RDS "
                "warehouse [Data] and reasons cited to the SEC filings [Source N]. "
                "Uses the companies and years selected in the sidebar unless the "
                "question names others (tickers in capitals, e.g. JPM, or names like "
-               "Moody's).")
+               "Moody's). Years named in a question (\"since 2020\") are used for "
+               "both the numbers and the filings, and the sidebar moves to them.")
 
     if SHOW_COLLECTION_PICKER:
         col1, col2, col3 = st.columns(3)
@@ -921,6 +956,8 @@ def render_filings_qa(selected, year_range, db):
             if message.get("data_result"):
                 render_data_result(message["data_result"], key=f"msg_{i}")
             render_filing_gaps(message.get("not_loaded"))
+            if message.get("years_note"):
+                st.caption(message["years_note"])
             render_sources(message.get("hits"), message.get("source_notes"))
 
     question = st.chat_input("Ask about ICE and its peers")
@@ -937,6 +974,8 @@ def render_filings_qa(selected, year_range, db):
         st.markdown(question)
 
     client = OpenAI(api_key=api_key)
+    # YEARS: read once from the question; the SQL and the filing search both use them.
+    asked = sql_agent.question_years(question, year_range)
     with st.spinner("Querying RDS, searching filings and drafting an answer..."):
         # NUMBERS: question -> SQL template -> RDS (fact_metric_annual, cached, 10 s limit)
         data_result = None
@@ -944,7 +983,7 @@ def render_filings_qa(selected, year_range, db):
             try:
                 data_result = sql_agent.get_data(
                     None if planner == "rules" else client, db, question,
-                    selected, year_range, planner=planner)
+                    selected, year_range, planner=planner, years=asked)
             except mysql.connector.Error as error:
                 st.session_state["db_error"] = str(error)[:200]
                 data_result = {"error": "Could not reach RDS; answering from filings only.",
@@ -959,10 +998,7 @@ def render_filings_qa(selected, year_range, db):
         hits, source_notes, not_loaded = [], [], []
         params = (data_result or {}).get("params") or {}
         search_tickers = ordered_tickers(params.get("tickers") or selected)
-        # sidebar years, widened to the years the numbers use ("since 2018" -> latest year)
-        search_years = (min(params.get("year_from") or year_range[0], year_range[0]),
-                        max(params.get("year_to") or params.get("year") or year_range[1],
-                            year_range[1]))
+        search_years = answer_years(asked, data_result, year_range)
         try:
             loaded = loaded_tickers(collection, tuple(search_tickers))
             not_loaded = [t for t in search_tickers if t not in loaded]
@@ -1005,6 +1041,9 @@ def render_filings_qa(selected, year_range, db):
         if not_loaded:
             parts.append("Filings not loaded yet (no excerpts exist) for: "
                          + ", ".join(not_loaded))
+        parts.append(f"Years covered: filings {search_years[0]}-{search_years[1]}"
+                     + (f", numbers {data_result['years'][0]}-{data_result['years'][1]}"
+                        if has_data and data_result.get("years") else ""))
         parts += [f"[Source {i + 1}: {h.get('header', '')}]\n{h.get('text', '')}"
                   for i, h in enumerate(hits)]
         context = "\n\n---\n\n".join(parts)
@@ -1032,17 +1071,27 @@ def render_filings_qa(selected, year_range, db):
             st.error(f"OpenAI request failed: {error}")
             return
 
+    years_note = years_caption(asked, data_result if has_data else None,
+                               search_years, year_range)
     index = len(st.session_state["messages"])
     with st.chat_message("assistant"):
         show_answer(answer)
         if data_result:
             render_data_result(data_result, key=f"msg_{index}")
         render_filing_gaps(not_loaded)
+        if years_note:
+            st.caption(years_note)
         render_sources(hits, source_notes)
     st.session_state["messages"].append({"role": "assistant", "content": answer,
                                          "data_result": data_result, "hits": hits,
                                          "source_notes": source_notes,
-                                         "not_loaded": not_loaded})
+                                         "not_loaded": not_loaded,
+                                         "years_note": years_note})
+    # Keep the sidebar in step with the years the answer used (applied before the
+    # slider is drawn on the rerun; the answer is already saved in the history).
+    if SYNC_SIDEBAR_YEARS and asked[2] and tuple(search_years) != tuple(year_range):
+        st.session_state["pending_sidebar_years"] = tuple(search_years)
+        st.rerun()
 
 
 # ---------------------------------------------------------------------------
@@ -1061,6 +1110,8 @@ st.session_state.setdefault("mode", "Dashboard")
 st.session_state.setdefault("sidebar_group", DEFAULT_GROUP)
 st.session_state.setdefault("sidebar_companies", group_options(DEFAULT_GROUP)[1])
 st.session_state.setdefault("sidebar_years", DEFAULT_YEARS)
+if "pending_sidebar_years" in st.session_state:     # set by a Boardroom Brief answer
+    st.session_state["sidebar_years"] = st.session_state.pop("pending_sidebar_years")
 
 MODES = ["Dashboard", "Boardroom Brief"]
 if hasattr(st, "segmented_control"):
