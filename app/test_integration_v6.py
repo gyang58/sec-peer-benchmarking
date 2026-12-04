@@ -584,6 +584,7 @@ def test_ai_paths():
     r = sql_agent.get_data(ai, DB, "ICE investing since 2020", SELECTED, YEARS, planner="ai")
     prompt = ai.calls[0]["messages"][0]["content"]
     assert "The question asks for 2020 through the latest year" in prompt
+    assert "one column per metric" in prompt and "NOT enough" in prompt
     first = int(chat_charts.to_numbers(r["data"])["fiscal_year"].min())
     assert r["years"] == (first, 2025) and r["params"]["year_from"] == first, r["years"]
 
