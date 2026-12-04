@@ -809,6 +809,22 @@ def render_data_result(result, key):
             st.code(result["sql"].strip(), language="sql")
 
 
+def render_filing_coverage(collection, selected):
+    """Before any question: which companies have filings to cite, out of all of them."""
+    try:
+        loaded = loaded_tickers(collection, tuple(ALL_TICKERS))
+    except Exception:
+        st.caption("Couldn't check which companies have filings loaded (Qdrant).")
+        return
+    missing = [t for t in ordered_tickers(selected) if t not in loaded]
+    text = (f"Filings loaded for {len(loaded)} of {len(ALL_TICKERS)} companies: "
+            f"{', '.join(ordered_tickers(loaded))}. Every company has numbers [Data]; "
+            "only these can have cited reasons.")
+    if missing:
+        text += f" In your sidebar selection, no filings yet for: {', '.join(missing)}."
+    st.caption(text)
+
+
 def render_filing_gaps(not_loaded):
     if not_loaded:
         st.info("No SEC filings loaded yet for " + ", ".join(not_loaded) + ". Their numbers "
@@ -882,7 +898,8 @@ CITATION_RULES = (
     "Amounts in [Data] are in USD millions where the column name says so. "
     "If [Data] lists a substituted metric, say which metric is shown in the first "
     "sentence. If filings are not loaded for a company, say its filings aren't loaded "
-    "yet (not that the filings don't say). "
+    "yet (not that the filings don't say), and in 'Why:' add one bullet naming them; "
+    "never leave them out silently. "
     "Each [Source N] header gives the excerpt's fiscal year (e.g. FY2024) and filing "
     "date. Only connect a reason to a figure if the excerpt's date matches that year. "
     "An announced or pending deal explains no cash flow before the year it closes; "
@@ -951,6 +968,8 @@ def render_filings_qa(selected, year_range, db):
                              format_func=PLANNER_LABELS.get, key="qa_planner",
                              help="How the question becomes a SQL query. "
                                   "'Keywords' uses no AI.")
+
+    render_filing_coverage(collection, selected)
 
     api_key = get_setting("OPENAI_API_KEY")
     if not api_key:
