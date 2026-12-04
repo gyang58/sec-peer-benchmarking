@@ -195,9 +195,13 @@ Things to try:
 
 **Numbers & chart** setting in Boardroom Brief:
 - *Keywords (no AI)*: matches the question to one of 9 tested SQL templates.
-- *Keywords, then AI (default)*: tries the keyword rules first and uses one LLM call only when they
+- *Keywords, then AI* (default): tries the keyword rules first and uses one LLM call only when they
   find nothing.
 - *AI plans / writes SQL*: the model chooses a template or writes its own read-only query.
+
+**Chunking strategy** setting in Boardroom Brief:
+- *filings_section* (default): based on sections of each SEC filing
+- *filings_fixed*: based on fixed intervals, no matter the SEC section
 
 ## Tests
 
