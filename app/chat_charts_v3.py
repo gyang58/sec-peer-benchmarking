@@ -242,8 +242,12 @@ def prepare(result, chart_type=None):
         return None, None
     df = to_numbers(df)
     requested = dict(result.get("chart") or {})
-    if chart_type and chart_type != "auto":
-        requested = {"type": chart_type}
+    if chart_type and chart_type != "auto" and chart_type != requested.get("type"):
+        # a different type from the dropdown: keep the planner's columns, drop its title
+        requested = {k: v for k, v in requested.items() if k in ("y", "color")}
+        requested["type"] = chart_type
+    elif chart_type and chart_type != "auto":
+        requested["type"] = chart_type
     spec, df = resolve_spec(df, requested, result.get("template"), result.get("params"))
     if spec["type"] == "table":
         return spec, df

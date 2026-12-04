@@ -919,6 +919,8 @@ When the question asks what money goes to, a breakdown, or several kinds of some
 (e.g. investing: capex, capitalized software, acquisitions; cash returned: buybacks and
 dividends), write your own SQL with one column per metric. A single-metric template is
 NOT enough for these; use a template only when one metric answers the question.
+Keep to what was asked: investing = investing cash flow and its parts (capex, capitalized
+software, acquisitions); add buybacks or dividends only if the question asks about them.
 "Since <year>", "to now" and "to date" mean through the LATEST year with data (if you
 use a template, set year_to to {LATEST_YEAR}; in your own SQL put no upper year bound).
 "substitution": only when ONE specific metric the question names is not in the list and
@@ -1017,6 +1019,14 @@ PLANNERS = {
 }
 
 
+def _real_substitution(text):
+    """The AI sometimes writes 'None - ...' or 'N/A' instead of null."""
+    if not isinstance(text, str) or not text.strip():
+        return False
+    first = text.strip().lower().split()[0].strip(".,:;—-")
+    return first not in ("none", "null", "n/a", "na", "no", "nothing")
+
+
 def _year_span(df):
     """(first, last) fiscal_year in a generated-SQL result, or (None, None)."""
     if "fiscal_year" not in df.columns:
@@ -1060,7 +1070,8 @@ def get_data(client, db, question, selected, year_range, planner="rules", years=
               "template": None, "params": None, "planner": used,
               "chart": _clean_chart(p.get("chart")),
               # metric substitutions, shown under the chart and passed to the answer
-              "notes": [str(p["substitution"])] if p.get("substitution") else [],
+              "notes": [str(p["substitution"]).strip()]
+              if _real_substitution(p.get("substitution")) else [],
               "years": None}
     if not p.get("needs_data"):
         return result
