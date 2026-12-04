@@ -729,6 +729,41 @@ def test_focus_search():
     print("numbers -> targeted filing searches: ok")
 
 
+# ---------------------------------------------------------------------------
+# Total investment for investing questions (generated SQL)
+# ---------------------------------------------------------------------------
+def test_investment_total():
+    from decimal import Decimal
+    df = pd.DataFrame(
+        [("CME", 2020, Decimal("-175500000"), Decimal("197500000"), None, Decimal("0"), None),
+         ("CME", 2021, Decimal("58400000"), Decimal("127200000"), None, None, None),
+         ("ICE", 2020, Decimal("-10361000000"), Decimal("180000000"), Decimal("250000000"),
+          Decimal("-9200000000"), Decimal("5000000000")),
+         ("ICE", 2021, Decimal("-786000000"), None, None, None, None)],
+        columns=["ticker", "fiscal_year", "investing_cash_flow", "capex_ppe",
+                 "capex_software", "acquisitions_net", "goodwill_acquired"])
+    chart = {"type": "grouped_bar", "x": "fiscal_year", "y": "investing_cash_flow",
+             "color": "ticker"}
+    out, chart2, parts = sql_agent.add_investment_total(df, chart)
+    assert parts == ["capex_ppe", "capex_software", "acquisitions_net"], parts
+    totals = dict(zip(zip(out["ticker"], out["fiscal_year"]), out["total_investment"]))
+    assert totals[("CME", 2020)] == 197.5e6 and totals[("CME", 2021)] == 127.2e6
+    assert totals[("ICE", 2020)] == 180e6 + 250e6 + 9.2e9      # signs made positive
+    assert pd.isna(totals[("ICE", 2021)])                       # no parts: no total
+    assert chart2["y"] == "total_investment" and chart["y"] == "investing_cash_flow"
+
+    spec, _ = chat_charts.prepare({"data": out, "template": "generated", "params": {},
+                                   "chart": chart2})
+    assert spec["y"] == "total_investment" and "money spent" in spec["notes"][0]
+
+    # other results are untouched
+    pl = pd.DataFrame({"ticker": ["ICE"], "fiscal_year": [2025],
+                       "revenue": [12.6e9], "capex_ppe": [2e8]})
+    same, chart3, parts = sql_agent.add_investment_total(pl, {"y": "revenue"})
+    assert parts == [] and same is pl and chart3 == {"y": "revenue"}
+    print("total investment: ok")
+
+
 if __name__ == "__main__":
     test_companies_and_metrics()
     test_planner()
@@ -738,5 +773,6 @@ if __name__ == "__main__":
     test_balance_sheet()
     test_ai_paths()
     test_focus_search()
+    test_investment_total()
     test_charts()
     print("All integration checks passed.")

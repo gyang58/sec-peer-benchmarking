@@ -249,6 +249,11 @@ def prepare(result, chart_type=None):
     elif chart_type and chart_type != "auto":
         requested["type"] = chart_type
     spec, df = resolve_spec(df, requested, result.get("template"), result.get("params"))
+    if spec.get("y") == "total_investment":
+        spec["notes"].insert(0, "Total investment adds up the investment columns in the "
+                                "table as money spent (positive). Investing cash flow is "
+                                "net of proceeds and negative for outflows, so it's only "
+                                "in the table.")
     if spec["type"] == "table":
         return spec, df
 
