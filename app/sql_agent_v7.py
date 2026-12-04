@@ -1043,6 +1043,40 @@ PLANNERS = {
 }
 
 
+# Generated SQL that returns several kinds of investment gets a total_investment column:
+# their sum as money spent (positive), charted instead of the net investing cash flow
+# (negative = outflow). Results without these columns are left alone.
+INVESTMENT_TOTAL = "total_investment"
+INVESTMENT_HINTS = ("capex", "capital_expend", "software", "acquisition", "purchase")
+NOT_INVESTMENT = ("cash_flow", "total", "goodwill", "repurchase", "buyback", "dividend",
+                  "proceeds", "sale")
+
+
+def _to_float(series):
+    return pd.to_numeric(series.map(lambda v: float(v) if v is not None else None),
+                         errors="coerce")
+
+
+def add_investment_total(df, chart):
+    """(df, chart, parts). With 2+ investment columns, adds total_investment = sum of
+    their absolute values and points the chart at it."""
+    parts = [c for c in df.columns
+             if any(h in c.lower() for h in INVESTMENT_HINTS)
+             and not any(w in c.lower() for w in NOT_INVESTMENT)
+             and _to_float(df[c]).notna().any()]
+    if len(parts) < 2 or INVESTMENT_TOTAL in df.columns:
+        return df, chart, []
+    df = df.copy()
+    df[INVESTMENT_TOTAL] = sum(_to_float(df[c]).abs().fillna(0) for c in parts)
+    df.loc[pd.concat([_to_float(df[c]) for c in parts], axis=1).isna().all(axis=1),
+           INVESTMENT_TOTAL] = None
+    chart = dict(chart or {})
+    chart["y"] = INVESTMENT_TOTAL
+    chart["title"] = "Total investment (" + " + ".join(
+        c.replace("_usd", "").replace("_", " ") for c in parts) + ")"
+    return df, chart, parts
+
+
 def _real_substitution(text):
     """The AI sometimes writes 'None - ...' or 'N/A' instead of null."""
     if not isinstance(text, str) or not text.strip():
@@ -1148,6 +1182,9 @@ def get_data(client, db, question, selected, year_range, planner="rules", years=
             df = _run(db, sql.strip().rstrip(";"))
             tickers = [t for t in df["ticker"].unique() if t in ALLOWED_TICKERS] \
                 if "ticker" in df.columns else []
+            df, chart, parts = add_investment_total(df, result["chart"])
+            if parts:
+                result["chart"] = chart
             first, last = _year_span(df)
             years_used = (first or asked_range[0],
                           last or min(asked_range[1], date.today().year))
@@ -1156,6 +1193,8 @@ def get_data(client, db, question, selected, year_range, planner="rules", years=
                           params={"tickers": ordered_tickers(tickers) or selected,
                                   "year_from": years_used[0], "year_to": years_used[1]},
                           how="Generated SQL" + (" (repaired once)" if attempt else "")
+                              + (f"; {INVESTMENT_TOTAL} = sum of {', '.join(parts)} "
+                                 "as amounts spent" if parts else "")
                               + _truncation_note(df))
             return result
         except Exception as error:
