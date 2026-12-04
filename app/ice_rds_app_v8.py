@@ -24,7 +24,16 @@ QDRANT_API_KEY) come from .streamlit/secrets.toml or environment variables.
 
 v8 (from v7): submission copy. The database host default is "localhost" instead of our
 RDS endpoint (set DB_HOST in secrets.toml), and messages point at the repo's file names.
-Nothing else changed.
+Boardroom Brief fixes (also v8):
+  - Answers are shown with "$" escaped (show_answer). Streamlit's markdown read text between
+    two dollar signs as a math formula, which garbled "$835.1 million ... $352.7 million".
+  - [Data] goes to the model as a readable table (data_for_model): amounts in USD millions,
+    rates in %, and a first line listing the companies it covers. The raw table (values like
+    -3.1415e+09) led the model to say ICE's numbers were "not provided".
+  - Stricter citation rules (CITATION_RULES): [Data] only for numbers from the table;
+    reasons, strategy and "what they invest in" must cite a [Source N].
+  - Answers come from ANSWER_MODEL = "gpt-5-mini" (was gpt-5-nano, which cited [Data] for
+    everything on multi-part questions). Set it back to "gpt-5-nano" for speed.
 
 v7 (from v6): the Dashboard's four tabs are Bo's executive charts (were project_overview.py,
 now in this file): Revenue growth, Gross profit margin, Free cash flow, Acquisitions vs.
@@ -62,6 +71,8 @@ YEAR_BOUNDS = (2010, 2026)          # range of the sidebar year slider
 DEFAULT_YEARS = (2022, 2026)        # starting selection
 DEFAULT_GROUP = "ICE and original trading peers"
 MAX_SEARCH_TICKERS = 6              # filing search runs once per company; keep it quick
+ANSWER_MODEL = "gpt-5-mini"         # writes the Boardroom Brief answer ("gpt-5-nano" = faster)
+MAX_DATA_ROWS = 80                  # rows of [Data] the answer model sees
 
 # Metrics the four executive charts need (queried for ALL companies, for the medians).
 OVERVIEW_METRICS = ("Revenue", "Cost of Revenue", "Gross Profit", "Operating Cash Flow",
@@ -796,6 +807,59 @@ def render_sources(hits, notes=None):
                         f"Similarity: {h['score']:.3f} · [SEC filing]({h.get('sec_url', '')})")
 
 
+def show_answer(text):
+    """st.markdown treats text between two '$' as a LaTeX formula ("$835.1 million ...
+    $352.7 million" lost its spaces and turned '-' into a minus sign). Escape them."""
+    st.markdown((text or "").replace("$", r"\$"))
+
+
+ID_COLUMNS = {"ticker", "company_name", "metric_name", "unit", "method", "fiscal_year",
+              "year", "rank_in_year", "prev_year"}
+
+
+def data_for_model(df, max_rows=MAX_DATA_ROWS):
+    """The SQL result as the answer model reads it: amounts in USD millions (columns renamed
+    *_usd_millions), rates in percent (*_pct), and a first line listing the companies in the
+    table, so the model doesn't misread values like -3.1415e+09 or claim a company is
+    missing."""
+    df = chat_charts.to_numbers(df).copy()
+    units = set(df["unit"].dropna()) if "unit" in df.columns else set()
+    rename = {}
+    for col in df.columns:
+        if col in ID_COLUMNS or not pd.api.types.is_numeric_dtype(df[col]):
+            continue
+        fmt = chat_charts.value_format(df, col)
+        if fmt == "money":
+            df[col] = (df[col] / 1e6).round(1)
+            rename[col] = f"{col}_millions_of_shares" if units == {"shares"} \
+                else f"{col}_usd_millions"
+        elif fmt == "percent":
+            df[col] = (df[col] * 100).round(1)
+            rename[col] = f"{col}_pct"
+        else:
+            df[col] = df[col].round(4)
+    df = df.rename(columns=rename)
+    lines = []
+    if "ticker" in df.columns:
+        lines.append("Companies in [Data]: " + ", ".join(ordered_tickers(df["ticker"].unique())))
+    if "fiscal_year" in df.columns and df["fiscal_year"].notna().any():
+        lines.append(f"Years in [Data]: {int(df['fiscal_year'].min())}-"
+                     f"{int(df['fiscal_year'].max())}")
+    if len(df) > max_rows:
+        lines.append(f"(first {max_rows} of {len(df)} rows)")
+    lines.append(df.head(max_rows).to_string(index=False))
+    return "\n".join(lines)
+
+
+CITATION_RULES = (
+    "Citation rules: cite [Data] only for numbers taken from the [Data] table. Every "
+    "statement about what a company invests in, why something happened, or its strategy "
+    "must cite the [Source N] it comes from. If no excerpt covers a company, say the "
+    "provided filings don't say; never cite [Data] for it. If a company is listed under "
+    "'Companies in [Data]', its numbers ARE available: never say they are missing. "
+    "Amounts in [Data] are in USD millions where the column name says so. ")
+
+
 def render_filings_qa(selected, year_range, db):
     st.subheader("Boardroom Brief")
     st.caption("Briefing-ready answers on ICE and its peers: numbers from our RDS "
@@ -823,7 +887,10 @@ def render_filings_qa(selected, year_range, db):
         st.session_state["messages"] = []
     for i, message in enumerate(st.session_state["messages"]):
         with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+            if message["role"] == "assistant":
+                show_answer(message["content"])
+            else:
+                st.markdown(message["content"])
             if message.get("data_result"):
                 render_data_result(message["data_result"], key=f"msg_{i}")
             render_sources(message.get("hits"), message.get("source_notes"))
@@ -887,9 +954,9 @@ def render_filings_qa(selected, year_range, db):
         # AUGMENTATION: [Data] table + [Source N] excerpts
         parts = []
         if has_data:
-            table = chat_charts.to_numbers(data_result["data"]).head(60)
             parts.append("[Data] Annual figures from our SEC 10-K warehouse "
-                         f"({data_result.get('how', '')}):\n{table.to_string(index=False)}")
+                         f"({data_result.get('how', '')}):\n"
+                         f"{data_for_model(data_result['data'])}")
         parts += [f"[Source {i + 1}: {h.get('header', '')}]\n{h.get('text', '')}"
                   for i, h in enumerate(hits)]
         context = "\n\n---\n\n".join(parts)
@@ -900,12 +967,13 @@ def render_filings_qa(selected, year_range, db):
                   "use it for numbers and cite it as [Data]. Filing excerpts are cited as "
                   "[Source N]. Ratios in [Data] are decimals (0.123 = 12.3%). "
                   "If the context doesn't contain the answer, say so. "
-                  "Do not offer to search further; you only have this context. ")
+                  "Do not offer to search further; you only have this context. "
+                  + CITATION_RULES)
         if has_data:
             system += sql_agent.ANSWER_SKELETON
         try:
             response = client.chat.completions.create(
-                model="gpt-5-nano",
+                model=ANSWER_MODEL,
                 reasoning_effort="minimal",
                 messages=[
                     {"role": "system", "content": system},
@@ -918,7 +986,7 @@ def render_filings_qa(selected, year_range, db):
 
     index = len(st.session_state["messages"])
     with st.chat_message("assistant"):
-        st.markdown(answer)
+        show_answer(answer)
         if data_result:
             render_data_result(data_result, key=f"msg_{index}")
         render_sources(hits, source_notes)
