@@ -715,6 +715,41 @@ def test_focus_search():
     print("numbers -> targeted filing searches: ok")
 
 
+# ---------------------------------------------------------------------------
+# Breakdown chart (what investing money went to)
+# ---------------------------------------------------------------------------
+def test_breakdown():
+    df = pd.DataFrame(
+        [("CBOE", 2020, -430.5e6, 47.4e6, None, 351.5e6, 201.2e6),
+         ("CBOE", 2021, -352.7e6, 51.0e6, None, 151.5e6, 134.0e6),
+         ("ICE", 2020, -10361e6, 180e6, 250e6, 9200e6, 5000e6),
+         ("ICE", 2021, -786e6, 190e6, 300e6, 100e6, 50e6)],
+        columns=["ticker", "fiscal_year", "investing_cash_flow_usd", "capex_ppe_usd",
+                 "capex_software_usd", "acquisitions_net_usd", "goodwill_acquired_usd"])
+    r = {"data": df, "template": "generated", "params": {},
+         "chart": {"type": "area", "x": "fiscal_year", "y": "investing_cash_flow_usd",
+                   "color": "ticker"}}
+    assert chat_charts.planned_type(r) == "breakdown"
+    spec, long = chat_charts.prepare(r)
+    assert spec["type"] == "breakdown" and spec["facet"] == "ticker"
+    assert spec["parts"] == ["Capex (PP&E)", "Capitalized software", "Acquisitions (net)"]
+    assert "Goodwill acquired" in spec["notes"][1]        # not stacked (double counts)
+    assert (long["_value"] > 0).all() and len(long) == 10     # CBOE has no software rows
+    assert chat_charts.prepare(r, "line")[0]["type"] == "line"   # the dropdown still wins
+
+    one = {"data": df[["ticker", "fiscal_year", "investing_cash_flow_usd", "capex_ppe_usd"]],
+           "template": "generated", "params": {}, "chart": {"type": "area"}}
+    assert chat_charts.planned_type(one) == "area"
+    assert chat_charts.prepare(one, "breakdown")[0]["type"] == "grouped_bar"
+
+    # revenue vs net income are not parts of spending: no automatic breakdown
+    pl = pd.DataFrame({"ticker": ["ICE"] * 2, "fiscal_year": [2024, 2025],
+                       "revenue_usd": [11.8e9, 12.6e9], "net_income_usd": [2.8e9, 3.1e9]})
+    assert chat_charts.planned_type({"data": pl, "template": "generated",
+                                     "chart": {"type": "line"}}) == "line"
+    print("breakdown chart data: ok")
+
+
 if __name__ == "__main__":
     test_companies_and_metrics()
     test_planner()
@@ -724,5 +759,6 @@ if __name__ == "__main__":
     test_balance_sheet()
     test_ai_paths()
     test_focus_search()
+    test_breakdown()
     test_charts()
     print("All integration checks passed.")

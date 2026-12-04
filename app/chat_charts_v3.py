@@ -9,6 +9,12 @@ One function per chart type, each working on any columns:
     area_chart      stacked totals over time
     pie_chart       parts of a whole: one positive value per company, one year
     scatter_chart   two measures against each other (one dot per company-year)
+    breakdown_chart what a total is made of: stacked parts (capex, software,
+                    acquisitions...) per year, one panel per company
+
+v3.1 (Dec 2026): "breakdown" chart type. Generated SQL with 2+ spending columns
+(capex, acquisitions, buybacks...) opens as a breakdown instead of one column; the Chart
+type dropdown keeps the planner's columns when the type changes.
 
 A "chart spec" says which function to use and which columns go where:
     {"type": "line", "x": "fiscal_year", "y": "fact_value", "color": "ticker", "title": "..."}
@@ -20,6 +26,7 @@ v3 (from v2): company order and colours come from companies_v1, so a company has
 same colour here as in the Dashboard whatever else is selected (~100 companies now,
 not 4). Nothing else changed. No AI is used in this file.
 """
+import json
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -38,6 +45,7 @@ CHART_TYPES = {
     "area": "Stacked area",
     "pie": "Pie",
     "scatter": "Scatter",
+    "breakdown": "Breakdown (stacked parts)",
     "table": "Table only",
 }
 
@@ -49,6 +57,14 @@ NOT_VALUES = {"fiscal_year", "year", "rank_in_year", "rn", "company_id", "metric
 PERCENT_HINTS = ("growth", "margin", "change", "pct", "percent", "ratio", "share",
                  "rate", "yoy", "return")
 MAX_PIE_SLICES = 8
+
+# Breakdown: columns that are parts of spending, and columns never stacked (totals,
+# net flows, and goodwill, which is an accounting allocation of an acquisition's price)
+SPENDING_HINTS = ("capex", "capital_expend", "software", "acquisition", "purchase",
+                  "buyback", "repurchase", "dividend", "investment", "spend")
+NOT_PARTS = ("cash_flow", "total", "goodwill")
+PART_COLORS = ["#2563EB", "#F59E0B", "#16A34A", "#9333EA", "#EF4444", "#14B8A6",
+               "#EC4899", "#84CC16"]
 
 TEMPLATE_DEFAULTS = {
     "metric_by_year": {"type": "line", "y": "fact_value"},
@@ -235,12 +251,87 @@ def _value_name(col, params):
     return _pretty(col)
 
 
+def breakdown_columns(df, total=None):
+    """Amount columns that can be stacked as parts (not the total, net flows or goodwill)."""
+    return [c for c in profile(df)["values"]
+            if c != total and value_format(df, c) == "money" and df[c].notna().any()
+            and not any(word in c.lower() for word in NOT_PARTS)]
+
+
+def planned_type(result):
+    """The chart type to open with: the planner's, except that generated SQL with two or
+    more spending columns opens as a breakdown (one column can't say what money went to)."""
+    chart = result.get("chart") or {}
+    kind = chart.get("type") or "auto"
+    df = result.get("data")
+    if kind not in ("auto", "area", "line") or result.get("template") != "generated" \
+            or df is None or not len(df):
+        return kind
+    parts = breakdown_columns(to_numbers(df), chart.get("y"))
+    spending = [c for c in parts if any(h in c.lower() for h in SPENDING_HINTS)]
+    return "breakdown" if len(spending) >= 2 else kind
+
+
+def _part_name(col):
+    name = col[:-4] if col.lower().endswith("_usd") else col
+    return (_pretty(name).replace("Capex ppe", "Capex (PP&E)")
+            .replace("Capex software", "Capitalized software").replace(" net", " (net)"))
+
+
+def prepare_breakdown(result, df):
+    """Long table for breakdown_chart: one row per company, year and part. Amounts are
+    shown as money spent (absolute values)."""
+    prof = profile(df)
+    total = (result.get("chart") or {}).get("y")
+    parts = breakdown_columns(df, total)
+    if len(parts) < 2:
+        return None, df
+    time, company = prof["time"], prof["category"]
+    ids = [c for c in (company, time) if c]
+    long = df.melt(id_vars=ids, value_vars=parts, var_name="_column", value_name="_raw")
+    long = long.dropna(subset=["_raw"])
+    long["_raw"] = pd.to_numeric(long["_raw"], errors="coerce").abs()
+    long = long[long["_raw"] > 0]
+    if long.empty:
+        return None, df
+    long["_part"] = long["_column"].map(_part_name)
+    peak = long.groupby(ids)["_raw"].sum().max() if ids else long["_raw"].sum()
+    divisor, label = (1e9, "USD billions") if peak >= 1e9 else (1e6, "USD millions")
+    long["_value"] = long["_raw"] / divisor
+
+    left_out = [c for c in prof["values"] if c not in parts]
+    notes = ["Amounts are shown as money spent (absolute values)."]
+    if left_out:
+        notes.append("Not stacked (totals or not a part of spending): "
+                     + ", ".join(_part_name(c) for c in left_out) + ".")
+    facet = company if time and company else None
+    if facet and long[facet].nunique() > 1:
+        notes.append("Each company has its own scale, so small companies stay readable.")
+    years = _year_text(long, time, result.get("params") or {})
+    title = "What the spending went to" + (f", {years}" if years else "")
+    companies = ", ".join(sorted(long[company].astype(str).unique(), key=_ticker_key)) \
+        if company else ""
+    if len(companies) > 90:
+        companies = f"{long[company].nunique()} companies"
+    order = list(dict.fromkeys(_part_name(c) for c in parts))
+    return {"type": "breakdown", "x": time or company, "facet": facet, "y": "_raw",
+            "color": "_part", "parts": order, "format": "money", "title": title,
+            "subtitle": companies, "y_title": label, "number_format": ",.2f",
+            "notes": notes}, long
+
+
 def prepare(result, chart_type=None):
     """(spec, data) for a get_data() result, or (None, None) if there is no data."""
     df = result.get("data")
     if df is None or len(df) == 0:
         return None, None
     df = to_numbers(df)
+    kind = chart_type if chart_type and chart_type != "auto" else planned_type(result)
+    if kind == "breakdown":
+        spec, long = prepare_breakdown(result, df)
+        if spec is not None:
+            return spec, long
+        chart_type = "grouped_bar"           # fewer than two parts: compare one amount
     requested = dict(result.get("chart") or {})
     if chart_type and chart_type != "auto" and chart_type != requested.get("type"):
         # a different type from the dropdown: keep the planner's columns, drop its title
@@ -249,6 +340,9 @@ def prepare(result, chart_type=None):
     elif chart_type and chart_type != "auto":
         requested["type"] = chart_type
     spec, df = resolve_spec(df, requested, result.get("template"), result.get("params"))
+    if kind == "breakdown":
+        spec["notes"].insert(0, "A breakdown needs two or more amount columns, so one "
+                                "amount is compared instead.")
     if spec["type"] == "table":
         return spec, df
 
@@ -454,6 +548,50 @@ def scatter_chart(alt, df, spec):
     return base.mark_circle(size=90, opacity=0.9, stroke="white", strokeWidth=2)
 
 
+def breakdown_chart(alt, df, spec):
+    """Stacked bars of the parts; one small panel per company when there are years."""
+    x, facet, parts = spec["x"], spec.get("facet"), spec["parts"]
+    colors = (PART_COLORS * 2)[:len(parts)]
+    tips = [alt.Tooltip("_part:N", title="Part"),
+            alt.Tooltip("_value:Q", title=spec["y_title"], format=spec["number_format"])]
+    if facet:
+        tips.insert(0, alt.Tooltip(f"{facet}:N", title="Company"))
+    if x and x != facet:
+        tips.insert(1, alt.Tooltip(f"{x}:{_x_type(df, x)}", title=_pretty(x)))
+    bars = alt.Chart(df).mark_bar().encode(
+        x=alt.X(f"{x}:{_x_type(df, x)}", title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("sum(_value):Q", title=spec["y_title"], stack="zero"),
+        color=alt.Color("_part:N", title=None, sort=parts,
+                        scale=alt.Scale(domain=parts, range=colors),
+                        legend=alt.Legend(orient="top", direction="horizontal")),
+        order=alt.Order("_order:Q"),
+        tooltip=tips).transform_calculate(
+        _order=f"indexof({json.dumps(parts)}, datum._part)")
+    if not facet:
+        return bars.properties(height=340)
+    companies = sorted(df[facet].astype(str).unique(), key=_ticker_key)
+    return (bars.properties(width=170, height=200)
+            .facet(facet=alt.Facet(f"{facet}:N", title=None, sort=companies,
+                                   header=alt.Header(labelFontSize=13, labelFontWeight="bold",
+                                                     labelColor=TEXT_COLOR)),
+                   columns=4)
+            .resolve_scale(y="independent"))
+
+
+def _finish_breakdown(alt, chart, spec):
+    """Like _finish, but a faceted chart takes its size from the panels."""
+    return (chart.properties(
+                title=alt.TitleParams(text=spec["title"], subtitle=spec.get("subtitle", ""),
+                                      anchor="start", fontSize=16, subtitleFontSize=12,
+                                      subtitleColor="#6B7280", offset=12))
+            .configure_view(stroke=None)
+            .configure_axis(domain=False, ticks=False, labelFontSize=12,
+                            titleFontSize=12, gridColor="#E5E7EB", labelColor=TEXT_COLOR,
+                            titleColor=TEXT_COLOR)
+            .configure_axisX(grid=False)
+            .configure_legend(labelColor=TEXT_COLOR))
+
+
 CHART_FUNCTIONS = {"line": line_chart, "area": area_chart, "bar": bar_chart,
                    "grouped_bar": grouped_bar, "pie": pie_chart, "scatter": scatter_chart}
 
@@ -464,5 +602,7 @@ def build_chart(result, chart_type=None):
     if spec is None or spec["type"] == "table":
         return None, spec
     import altair as alt
+    if spec["type"] == "breakdown":
+        return _finish_breakdown(alt, breakdown_chart(alt, df, spec), spec), spec
     chart = CHART_FUNCTIONS[spec["type"]](alt, df, spec)
     return _finish(alt, chart, spec, height=320 if spec["type"] == "pie" else 340), spec

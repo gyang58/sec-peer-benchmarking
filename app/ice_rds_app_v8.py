@@ -778,7 +778,7 @@ def render_data_result(result, key):
                    "companies and years.")
     else:
         types = list(chat_charts.CHART_TYPES)
-        planned = (result.get("chart") or {}).get("type", "auto")
+        planned = chat_charts.planned_type(result)
         chart_type = st.selectbox(
             "Chart type", types, index=types.index(planned) if planned in types else 0,
             format_func=chat_charts.CHART_TYPES.get, key=f"chart_type_{key}")

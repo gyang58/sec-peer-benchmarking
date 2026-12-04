@@ -742,7 +742,7 @@ CHART_WORDS = [
     ("line", ["line chart", "line graph", "trend", "trends", "over time", "trajectory"]),
     ("table", ["table", "just the numbers", "list the"]),
 ]
-CHART_TYPE_NAMES = [kind for kind, _ in CHART_WORDS]
+CHART_TYPE_NAMES = [kind for kind, _ in CHART_WORDS] + ["breakdown"]
 
 
 def _phrase(phrase):
@@ -937,6 +937,8 @@ Also choose how to chart the result. Chart types:
 - "pie": parts of a whole - one POSITIVE amount per company in ONE year
   (never for growth rates, margins or other percentages)
 - "scatter": two measures against each other (x and y are both numeric columns)
+- "breakdown": what a total is made of, stacked per company and year (e.g. capex,
+  capitalized software, acquisitions); needs 2+ amount columns, one per part
 - "table": when a chart would not help
 For templates you may give only "type"; for your own SQL also give x, y and color
 (use the ticker column for color).
