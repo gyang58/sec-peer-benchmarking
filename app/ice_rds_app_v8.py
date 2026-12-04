@@ -879,7 +879,11 @@ CITATION_RULES = (
     "Amounts in [Data] are in USD millions where the column name says so. "
     "If [Data] lists a substituted metric, say which metric is shown in the first "
     "sentence. If filings are not loaded for a company, say its filings aren't loaded "
-    "yet (not that the filings don't say). ")
+    "yet (not that the filings don't say). "
+    "Each [Source N] header gives the excerpt's fiscal year (e.g. FY2024) and filing "
+    "date. Only connect a reason to a figure if the excerpt's date matches that year. "
+    "An announced or pending deal explains no cash flow before the year it closes; "
+    "if no excerpt matches a figure's year, give the figure without a reason. ")
 
 
 def answer_years(asked, data_result, year_range):
