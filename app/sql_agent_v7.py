@@ -574,14 +574,38 @@ FORBIDDEN = re.compile(
 TOO_SLOW = re.compile(r"\bv_metric_resolved\b", re.IGNORECASE)
 
 
+# a quoted string, a -- or # comment to end of line, or a /* */ comment (not /*+ hints */)
+_SQL_PARTS = re.compile(r"('(?:[^'\\]|\\.|'')*')|(--[^\n]*|#[^\n]*|/\*(?!\+).*?\*/)",
+                        re.DOTALL)
+
+
+def clean_sql(sql):
+    """Generated SQL as it will run: comments removed (a ';' inside a comment used to
+    reject the whole query as 'More than one statement'), trailing ';' dropped, and if
+    the model sent several statements, only the first SELECT / WITH one."""
+    sql = _SQL_PARTS.sub(lambda m: m.group(1) or " ", sql or "").strip()
+    statements, start = [], 0
+    code = _SQL_PARTS.sub(lambda m: "x" * len(m.group(0)), sql)   # same length, no strings
+    for i, ch in enumerate(code):
+        if ch == ";":
+            statements.append(sql[start:i].strip())
+            start = i + 1
+    statements.append(sql[start:].strip())
+    statements = [s for s in statements if s]
+    selects = [s for s in statements if re.match(r"^(with|select)\b", s, re.IGNORECASE)]
+    return selects[0] if selects else (statements[0] if statements else "")
+
+
 def is_safe_sql(sql):
-    """Allow exactly one read-only statement that starts with WITH or SELECT."""
+    """Allow exactly one read-only statement that starts with WITH or SELECT.
+    Keywords are checked outside quoted strings, so a metric name can't trip them."""
     body = sql.strip().rstrip(";").strip()
-    if ";" in body:
+    code = _SQL_PARTS.sub(lambda m: "''" if m.group(1) else " ", body)
+    if ";" in code:
         return False, "More than one statement."
-    if not re.match(r"^(with|select)\b", body, re.IGNORECASE):
+    if not re.match(r"^(with|select)\b", code, re.IGNORECASE):
         return False, "Only SELECT queries are allowed."
-    if FORBIDDEN.search(body):
+    if FORBIDDEN.search(code):
         return False, "Query contains a write or admin keyword."
     if TOO_SLOW.search(body):
         return False, "v_metric_resolved ranks every fact (minutes); use fact_metric_annual."
@@ -1116,7 +1140,7 @@ def get_data(client, db, question, selected, year_range, planner="rules", years=
                           f"{_truncation_note(df)}")
         return result
 
-    sql = p.get("sql") or ""
+    sql = clean_sql(p.get("sql") or "")
     for attempt in range(2):
         ok, reason = is_safe_sql(sql)
         if not ok:
@@ -1149,5 +1173,5 @@ def get_data(client, db, question, selected, year_range, planner="rules", years=
                           {"role": "user", "content":
                            f"Query:\n{sql}\n\nError:\n{error}"}])
             sql = repair.choices[0].message.content.strip().strip("`")
-            sql = re.sub(r"^sql\s*", "", sql, flags=re.IGNORECASE)
+            sql = clean_sql(re.sub(r"^sql\s*", "", sql, flags=re.IGNORECASE))
     return result

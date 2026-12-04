@@ -896,8 +896,7 @@ CITATION_RULES = (
     "provided filings don't say; never cite [Data] for it. If a company is listed under "
     "'Companies in [Data]', its numbers ARE available: never say they are missing. "
     "Amounts in [Data] are in USD millions where the column name says so. "
-    "If [Data] lists a substituted metric, say which metric is shown in the first "
-    "sentence. If filings are not loaded for a company, say its filings aren't loaded "
+    "If filings are not loaded for a company, say its filings aren't loaded "
     "yet (not that the filings don't say), and in 'Why:' add one bullet naming them; "
     "never leave them out silently. "
     "Each [Source N] header gives the excerpt's fiscal year (e.g. FY2024) and filing "
@@ -1107,6 +1106,12 @@ def render_filings_qa(selected, year_range, db):
                   + CITATION_RULES)
         if has_data:
             system += sql_agent.ANSWER_SKELETON
+            if data_result.get("notes"):
+                system += (" [Data] lists a substituted metric: mention it briefly in the "
+                           "first sentence.")
+        else:
+            system += (" There is no [Data] table for this question: answer from the "
+                       "excerpts in under 150 words and don't discuss [Data].")
         try:
             response = client.chat.completions.create(
                 model=ANSWER_MODEL,

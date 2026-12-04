@@ -617,6 +617,20 @@ def test_ai_paths():
     text = sql_agent.format_schema("sec_benchmark_test", columns, pd.DataFrame(
         columns=["TABLE_NAME", "COLUMN_NAME", "REFERENCED_TABLE_NAME", "REFERENCED_COLUMN_NAME"]))
     assert "fact_metric_annual(ticker" in text and "v_metric" not in text and "stg_" not in text
+
+    # A ';' inside a comment or string no longer rejects the query; two statements keep
+    # only the SELECT; writes are still refused.
+    sql = ("WITH x AS (\n  -- capex; acquisitions; software\n  SELECT ticker FROM annual\n)"
+           "\nSELECT * FROM x WHERE ticker <> 'A;B';\n")
+    cleaned = sql_agent.clean_sql(sql)
+    assert sql_agent.is_safe_sql(cleaned)[0] and "'A;B'" in cleaned and "--" not in cleaned
+    assert sql_agent.clean_sql("SET @y = 2020; SELECT 1") == "SELECT 1"
+    # only the SELECT is ever run; the write statements around it are dropped
+    assert sql_agent.clean_sql("DROP TABLE x; SELECT 1; DELETE FROM y") == "SELECT 1"
+    assert not sql_agent.is_safe_sql("SELECT 1; DROP TABLE x")[0]
+    assert not sql_agent.is_safe_sql("UPDATE t SET a = 1")[0]
+    assert sql_agent.is_safe_sql("SELECT * FROM t WHERE m = 'Set Aside Update'")[0]
+    assert sql_agent.is_safe_sql("SELECT /*+ MAX_EXECUTION_TIME(1000) */ 1")[0]
     print("AI planner paths: ok")
 
 
