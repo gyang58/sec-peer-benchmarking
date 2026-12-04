@@ -52,6 +52,7 @@ import pandas as pd
 
 import chat_charts_v3 as chat_charts
 import companies_v1 as companies
+import focus_search_v1 as focus_search
 import sql_agent_v7 as sql_agent
 
 SELECTED = ["ICE", "NDAQ", "CME", "CBOE"]
@@ -664,6 +665,40 @@ def test_charts():
     print("charts: ok (Altair specs built for every chart type)")
 
 
+# ---------------------------------------------------------------------------
+# Numbers -> targeted filing searches (focus_search_v1)
+# ---------------------------------------------------------------------------
+def test_focus_search():
+    # investing cash flow (USD millions) from the Dec 2026 demo question
+    flows = {"ICE": [-10361, -786, 677, -8797, -921, -4249],
+             "NDAQ": [-122, -2653, 49, -5994, -953, -1100],
+             "CME": [-175.5, 58.4, -489.8, 20.9, -82.6, 1498.8],
+             "CBOE": [-430.5, -352.7, -835.1, -55.1, -141.8, 450.2]}
+    df = pd.DataFrame([(t, 2020 + i, v * 1e6) for t, vs in flows.items()
+                       for i, v in enumerate(vs)],
+                      columns=["ticker", "fiscal_year", "investing_cash_flow"])
+    moves = focus_search.find_moves({"data": df, "chart": {"y": "investing_cash_flow"}})
+    top = [(m["ticker"], m["year"]) for m in moves[:4]]
+    assert top == [("ICE", 2020), ("ICE", 2023), ("NDAQ", 2023), ("NDAQ", 2021)], top
+    assert ("ICE", 2021) not in [(m["ticker"], m["year"]) for m in moves]  # rebound year
+    assert moves[0]["query"].startswith("ICE Intercontinental Exchange investing cash flow "
+                                        "2020 acquisition")
+    assert focus_search.find_moves({"data": df}, tickers={"CME"})[0]["ticker"] == "CME"
+
+    # steadily growing revenue: the jump year, not the first or last year
+    revenue = {"ICE": [8244, 9168, 9636, 9903, 11761, 12640]}
+    df = pd.DataFrame([(t, 2020 + i, "Revenue", v * 1e6) for t, vs in revenue.items()
+                       for i, v in enumerate(vs)],
+                      columns=["ticker", "fiscal_year", "metric_name", "fact_value"])
+    assert focus_search.find_moves({"data": df})[0]["year"] == 2024
+
+    assert focus_search.find_moves({"data": None}) == []
+    a = {"accession_number": "1", "text": "same"}
+    assert focus_search.merge_hits([a], [dict(a), {"accession_number": "2", "text": "x"}]) \
+        == [a, {"accession_number": "2", "text": "x"}]
+    print("numbers -> targeted filing searches: ok")
+
+
 if __name__ == "__main__":
     test_companies_and_metrics()
     test_planner()
@@ -672,5 +707,6 @@ if __name__ == "__main__":
     test_executive_templates()
     test_balance_sheet()
     test_ai_paths()
+    test_focus_search()
     test_charts()
     print("All integration checks passed.")

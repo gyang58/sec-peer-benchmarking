@@ -204,7 +204,10 @@ Things to try:
 - *filings_section*: based on sections of each SEC filing
 
 The selector is hidden for the demo; set `SHOW_COLLECTION_PICKER = True` to compare the two.
-Companies with no filings in the collection are named under the answer; their numbers still
+After the SQL runs, the biggest moves in the numbers (e.g. ICE's 2020 and 2023 investing
+outflows) each get a targeted filing search limited to that company and fiscal year
+(`focus_search_v1.py`), so the excerpts explain the figures rather than just sounding like
+the question. Companies with no filings in the collection are named under the answer; their numbers still
 come from the warehouse.
 
 ## Tests

@@ -62,6 +62,7 @@ import streamlit as st
 from openai import APIError, OpenAI
 
 import chat_charts_v3 as chat_charts   # SQL result -> Altair chart of any type (no AI)
+import focus_search_v1 as focus_search  # big moves in the SQL result -> targeted searches
 import sql_agent_v7 as sql_agent       # question -> SQL template + chart type -> RDS
 from companies_v1 import (ALL_COMPANIES, ALL_TICKERS, COMPANY_ORDER, PEER_GROUPS,
                           group_for, group_options, ordered_tickers, ticker_color)
@@ -822,8 +823,10 @@ def render_sources(hits, notes=None):
         for note in notes or []:
             st.caption(note)
         for i, h in enumerate(hits or []):
+            found_for = f" · Found for: {h['found_for']}" if h.get("found_for") else ""
             st.markdown(f"**[Source {i + 1}]** {h.get('header', '')}  \n"
-                        f"Similarity: {h['score']:.3f} · [SEC filing]({h.get('sec_url', '')})")
+                        f"Similarity: {h['score']:.3f}{found_for} · "
+                        f"[SEC filing]({h.get('sec_url', '')})")
 
 
 def show_answer(text):
@@ -883,7 +886,10 @@ CITATION_RULES = (
     "Each [Source N] header gives the excerpt's fiscal year (e.g. FY2024) and filing "
     "date. Only connect a reason to a figure if the excerpt's date matches that year. "
     "An announced or pending deal explains no cash flow before the year it closes; "
-    "if no excerpt matches a figure's year, give the figure without a reason. ")
+    "if no excerpt matches a figure's year, give the figure without a reason. "
+    "Excerpts marked 'retrieved to explain <company> <metric> <year>' were found for that "
+    "figure: use them for it when they explain it, and lead 'Why:' with the biggest "
+    "moves. ")
 
 
 def answer_years(asked, data_result, year_range):
@@ -1019,6 +1025,22 @@ def render_filings_qa(selected, year_range, db):
                               tickers=search_tickers, k=3, collection=collection,
                               forms=forms, year_from=search_years[0],
                               year_to=search_years[1])[:8]
+            # NUMBERS -> FILINGS: one search per big move in [Data], filtered to that
+            # company and fiscal year, so the excerpts explain the figures shown.
+            moves = focus_search.find_moves(data_result, tickers=set(loaded)) \
+                if has_data else []
+            targeted = []
+            for move in moves:
+                for h in search(cached_client(), cached_model(), move["query"],
+                                tickers=[move["ticker"]], k=2, collection=collection,
+                                forms=forms, year_from=move["year"], year_to=move["year"]):
+                    h["found_for"] = f"{move['ticker']} {move['label']} {move['year']}"
+                    targeted.append(h)
+            if moves:
+                hits = focus_search.merge_hits(targeted, hits)
+                source_notes.append("Searched the filings for the biggest moves in the "
+                                    "numbers: " + "; ".join(
+                                        f"{m['ticker']} {m['year']}" for m in moves) + ".")
             found = {h.get("ticker") for h in hits}
             no_text = [t for t in search_tickers if t not in found]
             if no_text:
@@ -1050,7 +1072,9 @@ def render_filings_qa(selected, year_range, db):
         parts.append(f"Years covered: filings {search_years[0]}-{search_years[1]}"
                      + (f", numbers {data_result['years'][0]}-{data_result['years'][1]}"
                         if has_data and data_result.get("years") else ""))
-        parts += [f"[Source {i + 1}: {h.get('header', '')}]\n{h.get('text', '')}"
+        parts += [f"[Source {i + 1}: {h.get('header', '')}]"
+                  + (f" (retrieved to explain {h['found_for']})" if h.get("found_for") else "")
+                  + f"\n{h.get('text', '')}"
                   for i, h in enumerate(hits)]
         context = "\n\n---\n\n".join(parts)
 
