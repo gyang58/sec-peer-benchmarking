@@ -52,6 +52,7 @@ import pandas as pd
 
 import chat_charts_v3 as chat_charts
 import companies_v1 as companies
+import focus_search_v1 as focus_search
 import sql_agent_v7 as sql_agent
 
 SELECTED = ["ICE", "NDAQ", "CME", "CBOE"]
@@ -293,9 +294,23 @@ def test_planner():
     check_plan("Which company grew revenue fastest in the most recent year, and why?",
                "yoy_growth", SELECTED, YEARS, "Revenue")
     check_plan("How do operating margins compare across ICE and its peers since 2022?",
-               "operating_margin", SELECTED, (2022, 2026))
+               "operating_margin", SELECTED, (2022, sql_agent.LATEST_YEAR))
     check_plan("How has ICE's revenue changed since 2022, and what drove it?",
-               "metric_by_year", ["ICE"], (2022, 2026), "Revenue")
+               "metric_by_year", ["ICE"], (2022, sql_agent.LATEST_YEAR), "Revenue")
+    check_plan("ICE revenue from 2023 to date", "metric_by_year", ["ICE"], (2023, sql_agent.LATEST_YEAR))
+    check_plan("ICE revenue 2023 to now", "metric_by_year", ["ICE"], (2023, sql_agent.LATEST_YEAR))
+    check_plan("ICE revenue to date", "metric_by_year", ["ICE"], (YEARS[0], sql_agent.LATEST_YEAR))
+    check_plan("ICE revenue from 2023", "metric_by_year", ["ICE"], (2023, YEARS[1]))
+    # one parser for the SQL side and the filing search
+    L = sql_agent.LATEST_YEAR
+    for question, years in [
+            ("How much are ICE and its peers spending on investing? Since 2020", (2020, L, True)),
+            ("How has Nasdaq performed since the acquisition of Calypso in 2020?", (2020, L, True)),
+            ("From the acquisition of Calypso in 2020 to now, how has Nasdaq done?",
+             (2020, L, True)),
+            ("ICE revenue in 2024", (2024, 2024, True)),
+            ("What drove ICE's revenue?", (YEARS[0], YEARS[1], False))]:
+        assert sql_agent.question_years(question, YEARS) == years, (question, years)
     check_plan("How much did Nasdaq and CME revenue grow from 2022 to 2025?",
                "change_between_years", ["NDAQ", "CME"], (2022, 2025), "Revenue")
     check_plan("Who had the highest net income in 2024?",
@@ -304,7 +319,7 @@ def test_planner():
                "metric_by_year", ["ICE", "C"], (2023, 2025), NET_INCOME)
     check_plan("ICE diluted EPS over time", "metric_by_year", ["ICE"], metric="Diluted EPS")
     check_plan("How has stockholders' equity changed for CME since 2023?",
-               "metric_by_year", ["CME"], (2023, 2026), EQUITY)
+               "metric_by_year", ["CME"], (2023, sql_agent.LATEST_YEAR), EQUITY)
     check_plan("How does FactSet's revenue compare with ICE and its peers?",
                "metric_by_year", SELECTED + ["FDS"], metric="Revenue")
     # Dashboard "Ask" text for a non-core selection
@@ -426,6 +441,17 @@ def test_templates():
 
     r = ask("What reasons did ICE give for acquiring Black Knight?")
     assert r["data"] is None and r["template"] is None
+
+    # "since" runs through the latest year with data, even past the sidebar's end year
+    r = sql_agent.get_data(None, DB, "ICE revenue since 2022", SELECTED, (2020, 2023),
+                           planner="rules")
+    assert r["params"]["year_to"] == 2025 and "latest year" in r["how"], r
+    assert chat_charts.to_numbers(r["data"])["fiscal_year"].max() == 2025
+
+    # substituted metrics are reported
+    assert ask("ICE revenue 2022 to 2025")["notes"] == []
+    r = ask("Which company grew fastest?")
+    assert r["params"]["metric"] == "Revenue" and "Revenue" in r["notes"][0], r["notes"]
     print("templates + get_data: ok")
 
 
@@ -532,6 +558,39 @@ def test_ai_paths():
     r = sql_agent.get_data(ai, DB, "How did profit change?", SELECTED, YEARS, planner="ai")
     assert r["params"]["metric"] == NET_INCOME and r["params"]["tickers"] == ["ICE", "JPM"]
     assert r["params"]["year_to"] == 2025 and "years moved" in r["how"]
+    assert r["notes"] == [], r["notes"]          # Net Income -> its full name: no note
+    prompt = ai.calls[0]["messages"][0]["content"]
+    assert "to date" in prompt and str(sql_agent.LATEST_YEAR) in prompt
+
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": "metric_by_year",
+                 "params": {"metric": "EBITDA", "tickers": ["ICE"], "year_from": 2022,
+                            "year_to": "latest"}, "sql": None})
+    r = sql_agent.get_data(ai, DB, "ICE EBITDA to date", SELECTED, YEARS, planner="ai")
+    assert r["params"]["metric"] == "Revenue" and r["params"]["year_to"] == 2025, r
+    assert r["notes"] and "EBITDA" in r["notes"][0], r["notes"]
+
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": "metric_by_year",
+                 "params": {"metric": "Operating Income", "tickers": ["ICE"]}, "sql": None,
+                 "substitution": "EBITDA isn't tracked; showing Operating Income."})
+    r = sql_agent.get_data(ai, DB, "ICE EBITDA", SELECTED, YEARS, planner="ai")
+    assert r["notes"] == ["EBITDA isn't tracked; showing Operating Income."], r["notes"]
+
+    # The AI planner is told the question's years, and generated SQL reports the years
+    # it returned (not the sidebar's), so the filing search and sidebar can follow them.
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": None,
+                 "sql": "SELECT ticker, YEAR(period_end) AS fiscal_year, fact_value "
+                        "FROM fact_metric_annual WHERE canonical_name = 'Revenue' "
+                        "AND form = '10-K' AND ticker = 'ICE'"})
+    r = sql_agent.get_data(ai, DB, "ICE investing since 2020", SELECTED, YEARS, planner="ai")
+    prompt = ai.calls[0]["messages"][0]["content"]
+    assert "The question asks for 2020 through the latest year" in prompt
+    first = int(chat_charts.to_numbers(r["data"])["fiscal_year"].min())
+    assert r["years"] == (first, 2025) and r["params"]["year_from"] == first, r["years"]
+
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": "metric_by_year",
+                 "params": {"metric": "Revenue", "tickers": ["ICE"]}, "sql": None})
+    r = sql_agent.get_data(ai, DB, "ICE revenue 2023 to 2024", SELECTED, YEARS, planner="ai")
+    assert r["years"] == (2023, 2024), r["years"]    # question years fill the gaps
     prompt = ai.calls[0]["messages"][0]["content"]
     assert "fact_metric_annual" in prompt and "v_metric_resolved" in prompt
     assert "Metric dictionary" in prompt
@@ -606,6 +665,40 @@ def test_charts():
     print("charts: ok (Altair specs built for every chart type)")
 
 
+# ---------------------------------------------------------------------------
+# Numbers -> targeted filing searches (focus_search_v1)
+# ---------------------------------------------------------------------------
+def test_focus_search():
+    # investing cash flow (USD millions) from the Dec 2026 demo question
+    flows = {"ICE": [-10361, -786, 677, -8797, -921, -4249],
+             "NDAQ": [-122, -2653, 49, -5994, -953, -1100],
+             "CME": [-175.5, 58.4, -489.8, 20.9, -82.6, 1498.8],
+             "CBOE": [-430.5, -352.7, -835.1, -55.1, -141.8, 450.2]}
+    df = pd.DataFrame([(t, 2020 + i, v * 1e6) for t, vs in flows.items()
+                       for i, v in enumerate(vs)],
+                      columns=["ticker", "fiscal_year", "investing_cash_flow"])
+    moves = focus_search.find_moves({"data": df, "chart": {"y": "investing_cash_flow"}})
+    top = [(m["ticker"], m["year"]) for m in moves[:4]]
+    assert top == [("ICE", 2020), ("ICE", 2023), ("NDAQ", 2023), ("NDAQ", 2021)], top
+    assert ("ICE", 2021) not in [(m["ticker"], m["year"]) for m in moves]  # rebound year
+    assert moves[0]["query"].startswith("ICE Intercontinental Exchange investing cash flow "
+                                        "2020 acquisition")
+    assert focus_search.find_moves({"data": df}, tickers={"CME"})[0]["ticker"] == "CME"
+
+    # steadily growing revenue: the jump year, not the first or last year
+    revenue = {"ICE": [8244, 9168, 9636, 9903, 11761, 12640]}
+    df = pd.DataFrame([(t, 2020 + i, "Revenue", v * 1e6) for t, vs in revenue.items()
+                       for i, v in enumerate(vs)],
+                      columns=["ticker", "fiscal_year", "metric_name", "fact_value"])
+    assert focus_search.find_moves({"data": df})[0]["year"] == 2024
+
+    assert focus_search.find_moves({"data": None}) == []
+    a = {"accession_number": "1", "text": "same"}
+    assert focus_search.merge_hits([a], [dict(a), {"accession_number": "2", "text": "x"}]) \
+        == [a, {"accession_number": "2", "text": "x"}]
+    print("numbers -> targeted filing searches: ok")
+
+
 if __name__ == "__main__":
     test_companies_and_metrics()
     test_planner()
@@ -614,5 +707,6 @@ if __name__ == "__main__":
     test_executive_templates()
     test_balance_sheet()
     test_ai_paths()
+    test_focus_search()
     test_charts()
     print("All integration checks passed.")

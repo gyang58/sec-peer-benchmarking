@@ -62,15 +62,20 @@ import streamlit as st
 from openai import APIError, OpenAI
 
 import chat_charts_v3 as chat_charts   # SQL result -> Altair chart of any type (no AI)
+import focus_search_v1 as focus_search  # big moves in the SQL result -> targeted searches
 import sql_agent_v7 as sql_agent       # question -> SQL template + chart type -> RDS
 from companies_v1 import (ALL_COMPANIES, ALL_TICKERS, COMPANY_ORDER, PEER_GROUPS,
                           group_for, group_options, ordered_tickers, ticker_color)
-from qdrant_search import get_client, get_model, search   # Bo's helper (same folder)
+from qdrant_search import (COLLECTION_FIXED, COLLECTION_SECTION,   # Bo's helper
+                           get_client, get_model, search, tickers_with_filings)
 
 YEAR_BOUNDS = (2010, 2026)          # range of the sidebar year slider
 DEFAULT_YEARS = (2022, 2026)        # starting selection
 DEFAULT_GROUP = "ICE and original trading peers"
 MAX_SEARCH_TICKERS = 6              # filing search runs once per company; keep it quick
+QDRANT_COLLECTION = COLLECTION_FIXED   # chunking strategy used by Boardroom Brief
+SHOW_COLLECTION_PICKER = False         # True shows the "Chunking strategy" selector (testing)
+SYNC_SIDEBAR_YEARS = True   # a question naming years ("since 2020") moves the sidebar there
 ANSWER_MODEL = "gpt-5-mini"         # writes the Boardroom Brief answer ("gpt-5-nano" = faster)
 MAX_DATA_ROWS = 80                  # rows of [Data] the answer model sees
 
@@ -146,6 +151,12 @@ def cached_client():
 @st.cache_resource
 def cached_model():
     return get_model()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def loaded_tickers(collection, tickers):
+    """Which of these tickers have any filing chunks in the Qdrant collection (cached)."""
+    return tickers_with_filings(cached_client(), collection, list(tickers))
 
 
 def fetch_rows(query, host, port, user, password, database, params=None):
@@ -757,6 +768,8 @@ def render_data_result(result, key):
     """Chart, data table and SQL for one Boardroom Brief answer."""
     if result.get("error"):
         st.caption(f"Numbers step: {result['error']}")
+    for note in result.get("notes") or []:
+        st.info(note, icon="ℹ️")
     df = result.get("data")
     if df is None:
         return
@@ -796,6 +809,13 @@ def render_data_result(result, key):
             st.code(result["sql"].strip(), language="sql")
 
 
+def render_filing_gaps(not_loaded):
+    if not_loaded:
+        st.info("No SEC filings loaded yet for " + ", ".join(not_loaded) + ". Their numbers "
+                "come from the warehouse [Data]; reasons and strategy can't be cited for them.",
+                icon="📄")
+
+
 def render_sources(hits, notes=None):
     if not hits and not notes:
         return
@@ -803,8 +823,10 @@ def render_sources(hits, notes=None):
         for note in notes or []:
             st.caption(note)
         for i, h in enumerate(hits or []):
+            found_for = f" · Found for: {h['found_for']}" if h.get("found_for") else ""
             st.markdown(f"**[Source {i + 1}]** {h.get('header', '')}  \n"
-                        f"Similarity: {h['score']:.3f} · [SEC filing]({h.get('sec_url', '')})")
+                        f"Similarity: {h['score']:.3f}{found_for} · "
+                        f"[SEC filing]({h.get('sec_url', '')})")
 
 
 def show_answer(text):
@@ -857,7 +879,52 @@ CITATION_RULES = (
     "must cite the [Source N] it comes from. If no excerpt covers a company, say the "
     "provided filings don't say; never cite [Data] for it. If a company is listed under "
     "'Companies in [Data]', its numbers ARE available: never say they are missing. "
-    "Amounts in [Data] are in USD millions where the column name says so. ")
+    "Amounts in [Data] are in USD millions where the column name says so. "
+    "If [Data] lists a substituted metric, say which metric is shown in the first "
+    "sentence. If filings are not loaded for a company, say its filings aren't loaded "
+    "yet (not that the filings don't say). "
+    "Each [Source N] header gives the excerpt's fiscal year (e.g. FY2024) and filing "
+    "date. Only connect a reason to a figure if the excerpt's date matches that year. "
+    "An announced or pending deal explains no cash flow before the year it closes; "
+    "if no excerpt matches a figure's year, give the figure without a reason. "
+    "Excerpts marked 'retrieved to explain <company> <metric> <year>' were found for that "
+    "figure: use them for it when they explain it, and lead 'Why:' with the biggest "
+    "moves. ")
+
+
+def answer_years(asked, data_result, year_range):
+    """The one (year_from, year_to) the filing search and the sidebar use.
+    Years named in the question win ("since 2020" -> 2020 to the slider's last year, so
+    the newest 10-Qs and 8-Ks are searched too); otherwise the sidebar's, widened to any
+    years the AI planner chose for the numbers."""
+    lo, hi = YEAR_BOUNDS
+    year_from, year_to, explicit = asked
+    if explicit:
+        years = (year_from, hi if year_to == sql_agent.LATEST_YEAR else year_to)
+    else:
+        years = tuple(year_range)
+        used = (data_result or {}).get("years")
+        if used and None not in used:
+            years = (min(years[0], used[0]), max(years[1], used[1]))
+    years = tuple(min(max(int(y), lo), hi) for y in years)
+    return (min(years), max(years))
+
+
+def years_caption(asked, data_result, search_years, year_range):
+    """One line under the answer when the question's years differ from the sidebar."""
+    if not asked[2] and tuple(search_years) == tuple(year_range):
+        return ""
+    def span(years):
+        return str(years[0]) if years[0] == years[1] else f"{years[0]}–{years[1]}"
+    text = ("Years from your question: " if asked[2] else "Years used: ") + span(search_years)
+    used = (data_result or {}).get("years")
+    if used and None not in used and tuple(used) != tuple(search_years):
+        text += f" (10-K figures available for {span(used)})"
+    if SYNC_SIDEBAR_YEARS and asked[2]:
+        text += ". The sidebar now shows these years."
+    else:
+        text += f". Sidebar: {year_range[0]}–{year_range[1]}."
+    return text
 
 
 def render_filings_qa(selected, year_range, db):
@@ -866,13 +933,20 @@ def render_filings_qa(selected, year_range, db):
                "warehouse [Data] and reasons cited to the SEC filings [Source N]. "
                "Uses the companies and years selected in the sidebar unless the "
                "question names others (tickers in capitals, e.g. JPM, or names like "
-               "Moody's).")
+               "Moody's). Years named in a question (\"since 2020\") are used for "
+               "both the numbers and the filings, and the sidebar moves to them.")
 
-    col1, col2, col3 = st.columns(3)
+    if SHOW_COLLECTION_PICKER:
+        col1, col2, col3 = st.columns(3)
+        collections = [COLLECTION_FIXED, COLLECTION_SECTION]
+        collection = col2.selectbox("Chunking strategy", collections,
+                                    index=collections.index(QDRANT_COLLECTION),
+                                    key="qa_collection")
+    else:
+        col1, col3 = st.columns(2)
+        collection = QDRANT_COLLECTION
     forms = col1.multiselect("Forms", ["10-K", "10-Q", "8-K"],
                              default=["10-K", "10-Q", "8-K"], key="qa_forms")
-    collection = col2.selectbox("Chunking strategy",
-                                ["filings_section", "filings_fixed"], key="qa_collection")
     planner = col3.selectbox("Numbers & chart", list(PLANNER_LABELS), index=1,
                              format_func=PLANNER_LABELS.get, key="qa_planner",
                              help="How the question becomes a SQL query. "
@@ -893,6 +967,9 @@ def render_filings_qa(selected, year_range, db):
                 st.markdown(message["content"])
             if message.get("data_result"):
                 render_data_result(message["data_result"], key=f"msg_{i}")
+            render_filing_gaps(message.get("not_loaded"))
+            if message.get("years_note"):
+                st.caption(message["years_note"])
             render_sources(message.get("hits"), message.get("source_notes"))
 
     question = st.chat_input("Ask about ICE and its peers")
@@ -909,6 +986,8 @@ def render_filings_qa(selected, year_range, db):
         st.markdown(question)
 
     client = OpenAI(api_key=api_key)
+    # YEARS: read once from the question; the SQL and the filing search both use them.
+    asked = sql_agent.question_years(question, year_range)
     with st.spinner("Querying RDS, searching filings and drafting an answer..."):
         # NUMBERS: question -> SQL template -> RDS (fact_metric_annual, cached, 10 s limit)
         data_result = None
@@ -916,7 +995,7 @@ def render_filings_qa(selected, year_range, db):
             try:
                 data_result = sql_agent.get_data(
                     None if planner == "rules" else client, db, question,
-                    selected, year_range, planner=planner)
+                    selected, year_range, planner=planner, years=asked)
             except mysql.connector.Error as error:
                 st.session_state["db_error"] = str(error)[:200]
                 data_result = {"error": "Could not reach RDS; answering from filings only.",
@@ -926,38 +1005,76 @@ def render_filings_qa(selected, year_range, db):
         has_data = bool(data_result) and data_result.get("data") is not None \
             and len(data_result["data"]) > 0
 
-        # RETRIEVAL: one Qdrant search per company, capped at MAX_SEARCH_TICKERS
-        hits, source_notes = [], []
-        asked = ((data_result or {}).get("params") or {}).get("tickers") or selected
-        search_tickers = ordered_tickers(asked)
-        if len(search_tickers) > MAX_SEARCH_TICKERS:
-            source_notes.append(f"Filings searched for the first {MAX_SEARCH_TICKERS} "
-                                f"companies only: {', '.join(search_tickers[:MAX_SEARCH_TICKERS])}.")
-            search_tickers = search_tickers[:MAX_SEARCH_TICKERS]
+        # RETRIEVAL: one Qdrant search per company, capped at MAX_SEARCH_TICKERS.
+        # Companies with no filings in the collection are skipped and named to the user.
+        hits, source_notes, not_loaded = [], [], []
+        params = (data_result or {}).get("params") or {}
+        search_tickers = ordered_tickers(params.get("tickers") or selected)
+        search_years = answer_years(asked, data_result, year_range)
         try:
-            hits = search(cached_client(), cached_model(), question,
-                          tickers=search_tickers, k=3, collection=collection,
-                          forms=forms, year_from=year_range[0], year_to=year_range[1])[:8]
+            loaded = loaded_tickers(collection, tuple(search_tickers))
+            not_loaded = [t for t in search_tickers if t not in loaded]
+            search_tickers = [t for t in search_tickers if t in loaded]
+            if len(search_tickers) > MAX_SEARCH_TICKERS:
+                source_notes.append(f"Filings searched for the first {MAX_SEARCH_TICKERS} "
+                                    f"companies only: "
+                                    f"{', '.join(search_tickers[:MAX_SEARCH_TICKERS])}.")
+                search_tickers = search_tickers[:MAX_SEARCH_TICKERS]
+            if search_tickers:
+                hits = search(cached_client(), cached_model(), question,
+                              tickers=search_tickers, k=3, collection=collection,
+                              forms=forms, year_from=search_years[0],
+                              year_to=search_years[1])[:8]
+            # NUMBERS -> FILINGS: one search per big move in [Data], filtered to that
+            # company and fiscal year, so the excerpts explain the figures shown.
+            moves = focus_search.find_moves(data_result, tickers=set(loaded)) \
+                if has_data else []
+            targeted = []
+            for move in moves:
+                for h in search(cached_client(), cached_model(), move["query"],
+                                tickers=[move["ticker"]], k=2, collection=collection,
+                                forms=forms, year_from=move["year"], year_to=move["year"]):
+                    h["found_for"] = f"{move['ticker']} {move['label']} {move['year']}"
+                    targeted.append(h)
+            if moves:
+                hits = focus_search.merge_hits(targeted, hits)
+                source_notes.append("Searched the filings for the biggest moves in the "
+                                    "numbers: " + "; ".join(
+                                        f"{m['ticker']} {m['year']}" for m in moves) + ".")
             found = {h.get("ticker") for h in hits}
             no_text = [t for t in search_tickers if t not in found]
             if no_text:
-                source_notes.append("No filing excerpts for: " + ", ".join(no_text)
-                                    + " (not in the Qdrant collection, or not among the "
-                                      "best matches). Their numbers still come from [Data].")
+                source_notes.append("No matching filing excerpts for: " + ", ".join(no_text)
+                                    + " (filings are loaded, but none of the best matches "
+                                      "came from them for these forms and years).")
         except Exception as error:
             st.error("Could not search the filings (Qdrant).")
             st.caption(str(error)[:200])
         if not hits and not has_data:
-            st.warning("No matching passages or figures for these filters.")
+            if not_loaded:
+                st.warning("No SEC filings are loaded yet for " + ", ".join(not_loaded)
+                           + ", and the warehouse has no figures matching this question.")
+            else:
+                st.warning("No matching passages or figures for these filters.")
             return
 
         # AUGMENTATION: [Data] table + [Source N] excerpts
         parts = []
         if has_data:
+            substituted = "".join(f"\nSubstituted metric: {n}"
+                                  for n in data_result.get("notes") or [])
             parts.append("[Data] Annual figures from our SEC 10-K warehouse "
-                         f"({data_result.get('how', '')}):\n"
+                         f"({data_result.get('how', '')}):{substituted}\n"
                          f"{data_for_model(data_result['data'])}")
-        parts += [f"[Source {i + 1}: {h.get('header', '')}]\n{h.get('text', '')}"
+        if not_loaded:
+            parts.append("Filings not loaded yet (no excerpts exist) for: "
+                         + ", ".join(not_loaded))
+        parts.append(f"Years covered: filings {search_years[0]}-{search_years[1]}"
+                     + (f", numbers {data_result['years'][0]}-{data_result['years'][1]}"
+                        if has_data and data_result.get("years") else ""))
+        parts += [f"[Source {i + 1}: {h.get('header', '')}]"
+                  + (f" (retrieved to explain {h['found_for']})" if h.get("found_for") else "")
+                  + f"\n{h.get('text', '')}"
                   for i, h in enumerate(hits)]
         context = "\n\n---\n\n".join(parts)
 
@@ -984,15 +1101,27 @@ def render_filings_qa(selected, year_range, db):
             st.error(f"OpenAI request failed: {error}")
             return
 
+    years_note = years_caption(asked, data_result if has_data else None,
+                               search_years, year_range)
     index = len(st.session_state["messages"])
     with st.chat_message("assistant"):
         show_answer(answer)
         if data_result:
             render_data_result(data_result, key=f"msg_{index}")
+        render_filing_gaps(not_loaded)
+        if years_note:
+            st.caption(years_note)
         render_sources(hits, source_notes)
     st.session_state["messages"].append({"role": "assistant", "content": answer,
                                          "data_result": data_result, "hits": hits,
-                                         "source_notes": source_notes})
+                                         "source_notes": source_notes,
+                                         "not_loaded": not_loaded,
+                                         "years_note": years_note})
+    # Keep the sidebar in step with the years the answer used (applied before the
+    # slider is drawn on the rerun; the answer is already saved in the history).
+    if SYNC_SIDEBAR_YEARS and asked[2] and tuple(search_years) != tuple(year_range):
+        st.session_state["pending_sidebar_years"] = tuple(search_years)
+        st.rerun()
 
 
 # ---------------------------------------------------------------------------
@@ -1011,6 +1140,8 @@ st.session_state.setdefault("mode", "Dashboard")
 st.session_state.setdefault("sidebar_group", DEFAULT_GROUP)
 st.session_state.setdefault("sidebar_companies", group_options(DEFAULT_GROUP)[1])
 st.session_state.setdefault("sidebar_years", DEFAULT_YEARS)
+if "pending_sidebar_years" in st.session_state:     # set by a Boardroom Brief answer
+    st.session_state["sidebar_years"] = st.session_state.pop("pending_sidebar_years")
 
 MODES = ["Dashboard", "Boardroom Brief"]
 if hasattr(st, "segmented_control"):
