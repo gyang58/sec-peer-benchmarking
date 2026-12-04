@@ -65,12 +65,15 @@ import chat_charts_v3 as chat_charts   # SQL result -> Altair chart of any type 
 import sql_agent_v7 as sql_agent       # question -> SQL template + chart type -> RDS
 from companies_v1 import (ALL_COMPANIES, ALL_TICKERS, COMPANY_ORDER, PEER_GROUPS,
                           group_for, group_options, ordered_tickers, ticker_color)
-from qdrant_search import get_client, get_model, search   # Bo's helper (same folder)
+from qdrant_search import (COLLECTION_FIXED, COLLECTION_SECTION,   # Bo's helper
+                           get_client, get_model, search, tickers_with_filings)
 
 YEAR_BOUNDS = (2010, 2026)          # range of the sidebar year slider
 DEFAULT_YEARS = (2022, 2026)        # starting selection
 DEFAULT_GROUP = "ICE and original trading peers"
 MAX_SEARCH_TICKERS = 6              # filing search runs once per company; keep it quick
+QDRANT_COLLECTION = COLLECTION_FIXED   # chunking strategy used by Boardroom Brief
+SHOW_COLLECTION_PICKER = False         # True shows the "Chunking strategy" selector (testing)
 ANSWER_MODEL = "gpt-5-mini"         # writes the Boardroom Brief answer ("gpt-5-nano" = faster)
 MAX_DATA_ROWS = 80                  # rows of [Data] the answer model sees
 
@@ -146,6 +149,12 @@ def cached_client():
 @st.cache_resource
 def cached_model():
     return get_model()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def loaded_tickers(collection, tickers):
+    """Which of these tickers have any filing chunks in the Qdrant collection (cached)."""
+    return tickers_with_filings(cached_client(), collection, list(tickers))
 
 
 def fetch_rows(query, host, port, user, password, database, params=None):
@@ -757,6 +766,8 @@ def render_data_result(result, key):
     """Chart, data table and SQL for one Boardroom Brief answer."""
     if result.get("error"):
         st.caption(f"Numbers step: {result['error']}")
+    for note in result.get("notes") or []:
+        st.info(note, icon="ℹ️")
     df = result.get("data")
     if df is None:
         return
@@ -794,6 +805,13 @@ def render_data_result(result, key):
             st.dataframe(df, use_container_width=True, hide_index=True)
         if result.get("sql"):
             st.code(result["sql"].strip(), language="sql")
+
+
+def render_filing_gaps(not_loaded):
+    if not_loaded:
+        st.info("No SEC filings loaded yet for " + ", ".join(not_loaded) + ". Their numbers "
+                "come from the warehouse [Data]; reasons and strategy can't be cited for them.",
+                icon="📄")
 
 
 def render_sources(hits, notes=None):
@@ -857,7 +875,10 @@ CITATION_RULES = (
     "must cite the [Source N] it comes from. If no excerpt covers a company, say the "
     "provided filings don't say; never cite [Data] for it. If a company is listed under "
     "'Companies in [Data]', its numbers ARE available: never say they are missing. "
-    "Amounts in [Data] are in USD millions where the column name says so. ")
+    "Amounts in [Data] are in USD millions where the column name says so. "
+    "If [Data] lists a substituted metric, say which metric is shown in the first "
+    "sentence. If filings are not loaded for a company, say its filings aren't loaded "
+    "yet (not that the filings don't say). ")
 
 
 def render_filings_qa(selected, year_range, db):
@@ -868,11 +889,17 @@ def render_filings_qa(selected, year_range, db):
                "question names others (tickers in capitals, e.g. JPM, or names like "
                "Moody's).")
 
-    col1, col2, col3 = st.columns(3)
+    if SHOW_COLLECTION_PICKER:
+        col1, col2, col3 = st.columns(3)
+        collections = [COLLECTION_FIXED, COLLECTION_SECTION]
+        collection = col2.selectbox("Chunking strategy", collections,
+                                    index=collections.index(QDRANT_COLLECTION),
+                                    key="qa_collection")
+    else:
+        col1, col3 = st.columns(2)
+        collection = QDRANT_COLLECTION
     forms = col1.multiselect("Forms", ["10-K", "10-Q", "8-K"],
                              default=["10-K", "10-Q", "8-K"], key="qa_forms")
-    collection = col2.selectbox("Chunking strategy",
-                                ["filings_section", "filings_fixed"], key="qa_collection")
     planner = col3.selectbox("Numbers & chart", list(PLANNER_LABELS), index=1,
                              format_func=PLANNER_LABELS.get, key="qa_planner",
                              help="How the question becomes a SQL query. "
@@ -893,6 +920,7 @@ def render_filings_qa(selected, year_range, db):
                 st.markdown(message["content"])
             if message.get("data_result"):
                 render_data_result(message["data_result"], key=f"msg_{i}")
+            render_filing_gaps(message.get("not_loaded"))
             render_sources(message.get("hits"), message.get("source_notes"))
 
     question = st.chat_input("Ask about ICE and its peers")
@@ -926,37 +954,57 @@ def render_filings_qa(selected, year_range, db):
         has_data = bool(data_result) and data_result.get("data") is not None \
             and len(data_result["data"]) > 0
 
-        # RETRIEVAL: one Qdrant search per company, capped at MAX_SEARCH_TICKERS
-        hits, source_notes = [], []
-        asked = ((data_result or {}).get("params") or {}).get("tickers") or selected
-        search_tickers = ordered_tickers(asked)
-        if len(search_tickers) > MAX_SEARCH_TICKERS:
-            source_notes.append(f"Filings searched for the first {MAX_SEARCH_TICKERS} "
-                                f"companies only: {', '.join(search_tickers[:MAX_SEARCH_TICKERS])}.")
-            search_tickers = search_tickers[:MAX_SEARCH_TICKERS]
+        # RETRIEVAL: one Qdrant search per company, capped at MAX_SEARCH_TICKERS.
+        # Companies with no filings in the collection are skipped and named to the user.
+        hits, source_notes, not_loaded = [], [], []
+        params = (data_result or {}).get("params") or {}
+        search_tickers = ordered_tickers(params.get("tickers") or selected)
+        # sidebar years, widened to the years the numbers use ("since 2018" -> latest year)
+        search_years = (min(params.get("year_from") or year_range[0], year_range[0]),
+                        max(params.get("year_to") or params.get("year") or year_range[1],
+                            year_range[1]))
         try:
-            hits = search(cached_client(), cached_model(), question,
-                          tickers=search_tickers, k=3, collection=collection,
-                          forms=forms, year_from=year_range[0], year_to=year_range[1])[:8]
+            loaded = loaded_tickers(collection, tuple(search_tickers))
+            not_loaded = [t for t in search_tickers if t not in loaded]
+            search_tickers = [t for t in search_tickers if t in loaded]
+            if len(search_tickers) > MAX_SEARCH_TICKERS:
+                source_notes.append(f"Filings searched for the first {MAX_SEARCH_TICKERS} "
+                                    f"companies only: "
+                                    f"{', '.join(search_tickers[:MAX_SEARCH_TICKERS])}.")
+                search_tickers = search_tickers[:MAX_SEARCH_TICKERS]
+            if search_tickers:
+                hits = search(cached_client(), cached_model(), question,
+                              tickers=search_tickers, k=3, collection=collection,
+                              forms=forms, year_from=search_years[0],
+                              year_to=search_years[1])[:8]
             found = {h.get("ticker") for h in hits}
             no_text = [t for t in search_tickers if t not in found]
             if no_text:
-                source_notes.append("No filing excerpts for: " + ", ".join(no_text)
-                                    + " (not in the Qdrant collection, or not among the "
-                                      "best matches). Their numbers still come from [Data].")
+                source_notes.append("No matching filing excerpts for: " + ", ".join(no_text)
+                                    + " (filings are loaded, but none of the best matches "
+                                      "came from them for these forms and years).")
         except Exception as error:
             st.error("Could not search the filings (Qdrant).")
             st.caption(str(error)[:200])
         if not hits and not has_data:
-            st.warning("No matching passages or figures for these filters.")
+            if not_loaded:
+                st.warning("No SEC filings are loaded yet for " + ", ".join(not_loaded)
+                           + ", and the warehouse has no figures matching this question.")
+            else:
+                st.warning("No matching passages or figures for these filters.")
             return
 
         # AUGMENTATION: [Data] table + [Source N] excerpts
         parts = []
         if has_data:
+            substituted = "".join(f"\nSubstituted metric: {n}"
+                                  for n in data_result.get("notes") or [])
             parts.append("[Data] Annual figures from our SEC 10-K warehouse "
-                         f"({data_result.get('how', '')}):\n"
+                         f"({data_result.get('how', '')}):{substituted}\n"
                          f"{data_for_model(data_result['data'])}")
+        if not_loaded:
+            parts.append("Filings not loaded yet (no excerpts exist) for: "
+                         + ", ".join(not_loaded))
         parts += [f"[Source {i + 1}: {h.get('header', '')}]\n{h.get('text', '')}"
                   for i, h in enumerate(hits)]
         context = "\n\n---\n\n".join(parts)
@@ -989,10 +1037,12 @@ def render_filings_qa(selected, year_range, db):
         show_answer(answer)
         if data_result:
             render_data_result(data_result, key=f"msg_{index}")
+        render_filing_gaps(not_loaded)
         render_sources(hits, source_notes)
     st.session_state["messages"].append({"role": "assistant", "content": answer,
                                          "data_result": data_result, "hits": hits,
-                                         "source_notes": source_notes})
+                                         "source_notes": source_notes,
+                                         "not_loaded": not_loaded})
 
 
 # ---------------------------------------------------------------------------

@@ -293,9 +293,13 @@ def test_planner():
     check_plan("Which company grew revenue fastest in the most recent year, and why?",
                "yoy_growth", SELECTED, YEARS, "Revenue")
     check_plan("How do operating margins compare across ICE and its peers since 2022?",
-               "operating_margin", SELECTED, (2022, 2026))
+               "operating_margin", SELECTED, (2022, sql_agent.LATEST_YEAR))
     check_plan("How has ICE's revenue changed since 2022, and what drove it?",
-               "metric_by_year", ["ICE"], (2022, 2026), "Revenue")
+               "metric_by_year", ["ICE"], (2022, sql_agent.LATEST_YEAR), "Revenue")
+    check_plan("ICE revenue from 2023 to date", "metric_by_year", ["ICE"], (2023, sql_agent.LATEST_YEAR))
+    check_plan("ICE revenue 2023 to now", "metric_by_year", ["ICE"], (2023, sql_agent.LATEST_YEAR))
+    check_plan("ICE revenue to date", "metric_by_year", ["ICE"], (YEARS[0], sql_agent.LATEST_YEAR))
+    check_plan("ICE revenue from 2023", "metric_by_year", ["ICE"], (2023, YEARS[1]))
     check_plan("How much did Nasdaq and CME revenue grow from 2022 to 2025?",
                "change_between_years", ["NDAQ", "CME"], (2022, 2025), "Revenue")
     check_plan("Who had the highest net income in 2024?",
@@ -304,7 +308,7 @@ def test_planner():
                "metric_by_year", ["ICE", "C"], (2023, 2025), NET_INCOME)
     check_plan("ICE diluted EPS over time", "metric_by_year", ["ICE"], metric="Diluted EPS")
     check_plan("How has stockholders' equity changed for CME since 2023?",
-               "metric_by_year", ["CME"], (2023, 2026), EQUITY)
+               "metric_by_year", ["CME"], (2023, sql_agent.LATEST_YEAR), EQUITY)
     check_plan("How does FactSet's revenue compare with ICE and its peers?",
                "metric_by_year", SELECTED + ["FDS"], metric="Revenue")
     # Dashboard "Ask" text for a non-core selection
@@ -426,6 +430,17 @@ def test_templates():
 
     r = ask("What reasons did ICE give for acquiring Black Knight?")
     assert r["data"] is None and r["template"] is None
+
+    # "since" runs through the latest year with data, even past the sidebar's end year
+    r = sql_agent.get_data(None, DB, "ICE revenue since 2022", SELECTED, (2020, 2023),
+                           planner="rules")
+    assert r["params"]["year_to"] == 2025 and "latest year" in r["how"], r
+    assert chat_charts.to_numbers(r["data"])["fiscal_year"].max() == 2025
+
+    # substituted metrics are reported
+    assert ask("ICE revenue 2022 to 2025")["notes"] == []
+    r = ask("Which company grew fastest?")
+    assert r["params"]["metric"] == "Revenue" and "Revenue" in r["notes"][0], r["notes"]
     print("templates + get_data: ok")
 
 
@@ -532,6 +547,22 @@ def test_ai_paths():
     r = sql_agent.get_data(ai, DB, "How did profit change?", SELECTED, YEARS, planner="ai")
     assert r["params"]["metric"] == NET_INCOME and r["params"]["tickers"] == ["ICE", "JPM"]
     assert r["params"]["year_to"] == 2025 and "years moved" in r["how"]
+    assert r["notes"] == [], r["notes"]          # Net Income -> its full name: no note
+    prompt = ai.calls[0]["messages"][0]["content"]
+    assert "to date" in prompt and str(sql_agent.LATEST_YEAR) in prompt
+
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": "metric_by_year",
+                 "params": {"metric": "EBITDA", "tickers": ["ICE"], "year_from": 2022,
+                            "year_to": "latest"}, "sql": None})
+    r = sql_agent.get_data(ai, DB, "ICE EBITDA to date", SELECTED, YEARS, planner="ai")
+    assert r["params"]["metric"] == "Revenue" and r["params"]["year_to"] == 2025, r
+    assert r["notes"] and "EBITDA" in r["notes"][0], r["notes"]
+
+    ai = FakeAI({"needs_data": True, "needs_filings": True, "template": "metric_by_year",
+                 "params": {"metric": "Operating Income", "tickers": ["ICE"]}, "sql": None,
+                 "substitution": "EBITDA isn't tracked; showing Operating Income."})
+    r = sql_agent.get_data(ai, DB, "ICE EBITDA", SELECTED, YEARS, planner="ai")
+    assert r["notes"] == ["EBITDA isn't tracked; showing Operating Income."], r["notes"]
     prompt = ai.calls[0]["messages"][0]["content"]
     assert "fact_metric_annual" in prompt and "v_metric_resolved" in prompt
     assert "Metric dictionary" in prompt

@@ -199,9 +199,13 @@ Things to try:
   find nothing.
 - *AI plans / writes SQL*: the model chooses a template or writes its own read-only query.
 
-**Chunking strategy** setting in Boardroom Brief:
-- *filings_section* (default): based on sections of each SEC filing
-- *filings_fixed*: based on fixed intervals, no matter the SEC section
+**Chunking strategy** in Boardroom Brief (`QDRANT_COLLECTION` in `ice_rds_app_v8.py`):
+- *filings_fixed* (default): based on fixed intervals, no matter the SEC section
+- *filings_section*: based on sections of each SEC filing
+
+The selector is hidden for the demo; set `SHOW_COLLECTION_PICKER = True` to compare the two.
+Companies with no filings in the collection are named under the answer; their numbers still
+come from the warehouse.
 
 ## Tests
 

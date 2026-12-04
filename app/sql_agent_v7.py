@@ -15,6 +15,13 @@ How a question is answered (called from ice_rds_app_v5.py):
 
 Read-only: nothing in this file writes to RDS.
 
+v7.1 (Dec 2026):
+  - "since 2022", "to now", "to date" run through the latest year with 10-K data
+    (LATEST_YEAR placeholder, replaced in get_data), not the sidebar's end year.
+  - result["notes"] says when a metric is substituted (no metric named -> Revenue,
+    net margin -> operating margin, an AI-chosen metric that isn't tracked, ICE's
+    gross profit supplement). The app shows them and passes them to the answer.
+
 v7 changes (from v6):
   - Four new templates that match the Dashboard's new charts (Bo's executive overview):
       gross_margin   (revenue - cost of revenue) / revenue, else reported gross profit;
@@ -780,20 +787,32 @@ def _find_metric(text, metrics):
     return None, None
 
 
+# "since 2022", "2022 to now", "revenue to date" run through the LATEST year with 10-K
+# data, not the sidebar's end year. The planners return LATEST_YEAR and get_data swaps in
+# the real last year for those companies and that metric.
+LATEST_YEAR = 9999
+THROUGH_LATEST = r"\b(since|(?:up\s+)?to\s+now|to\s+date)\b"
+
+
 def _find_years(text, year_range):
     years = sorted({int(y) for y in re.findall(r"\b(20\d{2}|19\d{2})\b", text)})
     last_n = re.search(r"\b(?:last|past|previous)\s+(\d+|" + "|".join(NUMBER_WORDS)
                        + r")\s+(?:fiscal\s+)?years\b", text)
+    to_latest = re.search(THROUGH_LATEST, text)
     if len(years) >= 2:
         return years[0], years[-1], True
     if len(years) == 1:
-        if re.search(r"\b(since|from|after|starting)\s+" + str(years[0]), text):
+        if to_latest:
+            return years[0], LATEST_YEAR, True
+        if re.search(r"\b(from|after|starting)\s+" + str(years[0]), text):
             return years[0], year_range[1], True
         return years[0], years[0], True
     if last_n:
         n = last_n.group(1)
         n = int(n) if n.isdigit() else NUMBER_WORDS[n]
         return year_range[1] - n + 1, year_range[1], True
+    if to_latest:
+        return year_range[0], LATEST_YEAR, True
     return year_range[0], year_range[1], False
 
 
@@ -809,6 +828,7 @@ def rule_plan(question, metrics, selected, year_range):
     rest = re.sub(_phrase(phrase), " ", text) if phrase else text
 
     template = None
+    substitution = None
     margin_metric = next((key for words, key in MARGIN_OF if _has_any(text, words)), None)
     if (_has_any(text, ACQUISITION_WORDS) and _has_any(text, RETURN_WORDS)) \
             or _has_any(text, CASH_USE_WORDS):
@@ -823,6 +843,9 @@ def rule_plan(question, metrics, selected, year_range):
     elif _has_any(text, MARGIN_WORDS):
         # plain "margin(s)" or "operating margin"; margins we can't compute -> filings only
         template = None if _has_any(text, OTHER_MARGINS) else "operating_margin"
+        if template and margin_metric:
+            substitution = (f"{margin_metric} isn't in the warehouse, so this shows "
+                            "operating margin instead.")
     elif (_has_any(rest, GROWTH_WORDS) and _has_any(rest, TOTAL_WORDS)
           and explicit_years and year_from != year_to):
         template = "change_between_years"
@@ -841,9 +864,12 @@ def rule_plan(question, metrics, selected, year_range):
               "year": year_to}
     if "metric" in TEMPLATES[template]["params"]:
         params["metric"] = metric or resolve_metric("Revenue", metrics) or "Revenue"
+        if not metric:
+            substitution = ("The question names no metric the warehouse tracks, so this "
+                            f"shows {params['metric']}.")
     return {"needs_data": True, "needs_filings": True, "template": template,
             "params": params, "sql": None, "explicit_years": explicit_years,
-            "chart": _find_chart(rest)}
+            "chart": _find_chart(rest), "substitution": substitution}
 
 
 # ---------------------------------------------------------------------------
@@ -872,6 +898,11 @@ Ready-made templates (prefer one when it fits):
 Companies in the warehouse (tickers): {ALLOWED_TICKERS}
 Default companies (sidebar): {selected}. Default years: {year_range[0]}-{year_range[1]}.
 "Peers" means the sidebar companies unless the question names others.
+"Since <year>", "to now" and "to date" mean through the LATEST year with data: in
+template params set year_to (and year) to {LATEST_YEAR}; in your own SQL put no upper
+bound on the year.
+If the metric asked for is not in the list and you use a different one, say so in
+"substitution" (e.g. "EBITDA isn't tracked; showing Operating Income"); otherwise null.
 Use only those tickers and metric names exactly as listed.
 Always include ticker and fiscal_year (when relevant) in generated SQL.
 
@@ -893,7 +924,8 @@ Return JSON only:
   "params": {{...}} or null,
   "sql": "<one full MySQL SELECT (or WITH ... SELECT) statement>" or null,
   "chart": {{"type": "<chart type>", "x": "<column>", "y": "<column>",
-             "color": "<column>", "title": "<short title>"}} or null}}
+             "color": "<column>", "title": "<short title>"}} or null,
+  "substitution": "<one sentence>" or null}}
 Use "template" + "params" when a template fits; otherwise write "sql".
 If the question needs no numbers, set needs_data false and leave the rest null."""
 
@@ -909,19 +941,36 @@ def plan(client, question, metrics, selected, year_range, db_context=None):
     return json.loads(response.choices[0].message.content)
 
 
-def _clean_params(template_id, params, selected, year_range, metrics):
-    """Fill gaps with sidebar defaults and reject anything outside the allowed lists."""
+def _year_value(value, default):
+    """int year; 'latest' / 'now' / 'present' (or LATEST_YEAR) -> LATEST_YEAR."""
+    if isinstance(value, str) and value.strip().lower() in ("latest", "now", "present",
+                                                              "today", "current"):
+        return LATEST_YEAR
+    try:
+        return int(value or default)
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def _clean_params(template_id, params, selected, year_range, metrics, notes=None):
+    """Fill gaps with sidebar defaults and reject anything outside the allowed lists.
+    A metric swapped for Revenue is reported in notes."""
     params = dict(params or {})
     tickers = [t for t in params.get("tickers") or selected if t in ALLOWED_TICKERS]
     params["tickers"] = ordered_tickers(tickers or list(selected))
     for key, default in [("year_from", year_range[0]), ("year_to", year_range[1]),
                          ("year", year_range[1])]:
         if key in TEMPLATES[template_id]["params"]:
-            params[key] = int(params.get(key) or default)
+            params[key] = _year_value(params.get(key), default)
     if "metric" in TEMPLATES[template_id]["params"]:
         if params.get("metric") not in metrics:
-            params["metric"] = (resolve_metric(params.get("metric") or "", metrics)
-                                or resolve_metric("Revenue", metrics) or "Revenue")
+            asked = params.get("metric") or ""
+            resolved = resolve_metric(asked, metrics) if asked else None
+            params["metric"] = resolved or resolve_metric("Revenue", metrics) or "Revenue"
+            if not resolved and notes is not None:
+                notes.append(f"{asked} isn't in the warehouse, so this shows "
+                             f"{params['metric']} instead." if asked else
+                             f"No metric was chosen, so this shows {params['metric']}.")
     return {k: v for k, v in params.items() if k in TEMPLATES[template_id]["params"]}
 
 
@@ -933,6 +982,14 @@ PLANNERS = {
     "rules_then_ai": "Keywords, then AI if no match",
     "ai": "AI plans / writes SQL",
 }
+
+
+def _last_year(df):
+    """Highest fiscal_year in a generated-SQL result (0 if none)."""
+    if "fiscal_year" not in df.columns:
+        return 0
+    years = pd.to_numeric(df["fiscal_year"], errors="coerce").dropna()
+    return int(years.max()) if len(years) else 0
 
 
 def _truncation_note(df):
@@ -961,26 +1018,39 @@ def get_data(client, db, question, selected, year_range, planner="rules"):
     result = {"needs_filings": p.get("needs_filings", True), "data": None,
               "sql": None, "how": None, "error": None,
               "template": None, "params": None, "planner": used,
-              "chart": _clean_chart(p.get("chart"))}
+              "chart": _clean_chart(p.get("chart")),
+              # metric substitutions, shown under the chart and passed to the answer
+              "notes": [str(p["substitution"])] if p.get("substitution") else []}
     if not p.get("needs_data"):
         return result
 
     if p.get("template") in TEMPLATES:
         template = p["template"]
-        params = _clean_params(template, p.get("params"), selected, year_range, metrics)
-        asked = dict(params)
+        params = _clean_params(template, p.get("params"), selected, year_range, metrics,
+                               result["notes"])
         bound_metric = params.get("metric") or resolve_metric("Revenue", metrics) or "Revenue"
-        params = clamp_years(params, year_bounds(
-            db["host"], db["user"], db["password"], db["database"],
-            bound_metric, json.dumps(params["tickers"])))
+        bounds = year_bounds(db["host"], db["user"], db["password"], db["database"],
+                             bound_metric, json.dumps(params["tickers"]))
+        # "since 2022" / "to date": LATEST_YEAR -> last year with data for these companies
+        to_latest = [k for k in ("year_from", "year_to", "year")
+                     if params.get(k) == LATEST_YEAR]
+        last_year = bounds[1] if bounds else year_range[1]
+        for key in to_latest:
+            params[key] = last_year
+        asked = dict(params)
+        params = clamp_years(params, bounds)
         df, sql = run_template(db["host"], db["user"], db["password"], db["database"],
                                template, json.dumps(params))
-        note = "" if params == asked else \
-            f" (years moved to those with 10-K data; asked for {asked})"
+        note = f" (through the latest year with 10-K data, {last_year})" if to_latest else ""
+        if params != asked:
+            note += f" (years moved to those with 10-K data; asked for {asked})"
         if template == "gross_margin" and len(df):
             df = apply_gross_profit_supplement(df)
             if (df["method"] == SUPPLEMENT_METHOD).any():
                 note += " (ICE gross profit from SEC Financial Statement Data Sets)"
+                result["notes"].append(
+                    "ICE reports no gross profit tag; its gross profit is revenues less "
+                    "transaction-based expenses, from the SEC Financial Statement Data Sets.")
         if not result["chart"] and TEMPLATES[template].get("chart"):
             result["chart"] = dict(TEMPLATES[template]["chart"])
         if template == "margin_of":
@@ -1002,7 +1072,8 @@ def get_data(client, db, question, selected, year_range, planner="rules"):
                 if "ticker" in df.columns else []
             result.update(data=df, sql=sql, template="generated",
                           params={"tickers": ordered_tickers(tickers) or selected,
-                                  "year_from": year_range[0], "year_to": year_range[1]},
+                                  "year_from": year_range[0],
+                                  "year_to": max(year_range[1], _last_year(df))},
                           how="Generated SQL" + (" (repaired once)" if attempt else "")
                               + _truncation_note(df))
             return result

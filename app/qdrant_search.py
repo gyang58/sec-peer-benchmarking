@@ -60,6 +60,20 @@ def build_filter(ticker=None, forms=None, sections=None, items=None, year_from=N
     return models.Filter(must=must) if must else None
 
 
+def tickers_with_filings(client, collection, tickers):
+    """The tickers that have at least one chunk in the collection. One facet call when the
+    server supports it (Qdrant 1.12+), otherwise one count per ticker."""
+    try:
+        result = client.facet(collection_name=collection, key="ticker", limit=10_000,
+                              exact=True)
+        present = {hit.value for hit in result.hits}
+        return [t for t in tickers if t in present]
+    except Exception:
+        return [t for t in tickers
+                if client.count(collection_name=collection,
+                                count_filter=build_filter(ticker=t), exact=False).count]
+
+
 def search(client, model, question, tickers=None, k=5, collection=COLLECTION_SECTION, **filters):
     # With several tickers, search once per ticker and merge, so one company can't take
     # all the top results (e.g. "How do ICE and Nasdaq describe their AI strategy?").
