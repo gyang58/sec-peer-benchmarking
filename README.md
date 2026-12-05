@@ -33,6 +33,9 @@ managers, banks) using every financial fact the companies reported to the SEC si
 ├── pipeline/
 │   ├── sec_extract_load_v3_scaled.ipynb     STEP 2: extract from the SEC API, transform, load
 │   └── ice_gross_profit.py                  where ICE's gross-profit figures come from (optional)
+├── data_collection/           SEC filing downloads and manifests
+├── extraction/                EMR Spark extraction and MongoDB loading
+├── rag/                       chunking, embedding and Qdrant loading
 └── app/
     ├── ice_rds_app_v8.py         STEP 3: the Streamlit app
     ├── sql_agent_v7.py           question -> SQL template (keyword rules, or optionally an LLM)
@@ -199,11 +202,11 @@ Things to try:
   find nothing.
 - *AI plans / writes SQL*: the model chooses a template or writes its own read-only query.
 
-**Chunking strategy** in Boardroom Brief (`QDRANT_COLLECTION` in `ice_rds_app_v8.py`):
-- *filings_fixed* (default): based on fixed intervals, no matter the SEC section
-- *filings_section*: based on sections of each SEC filing
+**Qdrant collections** for Boardroom Brief:
+- `filings_fixed`: the 12 focus peers, all forms, 2009–2026.
+- `filings_others`: other companies' latest three 10-Ks, with payload stored on disk.
 
-The selector is hidden for the demo; set `SHOW_COLLECTION_PICKER = True` to compare the two.
+The team deleted `filings_section` after the A vs. B chunking comparison. See the [results](rag/README.md#results).
 After the SQL runs, the biggest moves in the numbers (e.g. ICE's 2020 and 2023 investing
 outflows) each get a targeted filing search limited to that company and fiscal year
 (`focus_search_v1.py`), so the excerpts explain the figures rather than just sounding like
@@ -253,9 +256,8 @@ These steps only add data; nothing already loaded is rebuilt.
 4. Copy the endpoint into `DB_HOST`. Then follow
    [Recreate the warehouse](#recreate-the-warehouse-from-scratch).
 
-**Vector database:** Qdrant Cloud, hosted on AWS (us-east-1). Two collections:
-`filings_section` (section-based chunks) and `filings_fixed` (fixed-size chunks, for
-comparison). Embeddings are `BAAI/bge-small-en-v1.5` (384-dimensional, cosine).
+**Vector database:** Qdrant Cloud, hosted on AWS (us-east-1). The active collections are
+`filings_fixed` and `filings_others`. Embeddings are `BAAI/bge-small-en-v1.5` (384-dimensional, cosine).
 
 **App:** Streamlit runs on a laptop that connects to RDS and Qdrant Cloud. To host it on AWS
 instead:
@@ -288,11 +290,10 @@ instead:
 
 ## RAG pipeline (filings → MongoDB → Qdrant)
 
-> **TODO (team): add the ingestion code here before submitting.** The app's search side is in
-> `app/qdrant_search.py`. The code that downloaded the filings, stored them in MongoDB
-> (307 documents from 233 SEC filings) and chunked, embedded and uploaded them to Qdrant
-> (`load_qdrant.py`, referenced in `qdrant_search.py`) is not in this repo yet. Add it under
-> `rag/` with its run order, then replace this note.
+1. [Data collection](data_collection/README.md) downloads SEC filings to S3 and prepares the manifests.
+2. [Extraction](extraction/README.md) parses filing text with EMR Spark, loads about 5,703
+   documents into MongoDB, and exports them as JSON Lines.
+3. [RAG](rag/README.md) chunks and embeds the exported documents, then loads them into Qdrant.
 
 ## Known limitations
 

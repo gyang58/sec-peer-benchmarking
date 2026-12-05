@@ -1,0 +1,464 @@
+[
+  {
+    "id": "ICE-1",
+    "ticker": "ICE",
+    "type": "risk",
+    "question": "What new Treasury-related service did the SEC approve for ICE Clear Credit, and what risks does ICE see in it?",
+    "answer_phrases": [
+      "U.S. Treasury clearing"
+    ]
+  },
+  {
+    "id": "ICE-2",
+    "ticker": "ICE",
+    "type": "acquisition",
+    "question": "How much is ICE paying to buy MarketAxess?",
+    "answer_phrases": [
+      "$167 per share",
+      "equity value of approximately $6.0 billion"
+    ]
+  },
+  {
+    "id": "ICE-3",
+    "ticker": "ICE",
+    "type": "acquisition",
+    "question": "How is ICE paying for the MarketAxess deal - what loans or credit facilities is it using?",
+    "answer_phrases": [
+      "delayed draw term loan",
+      "Term Loan Facility",
+      "MarketAxess Revolving Commitments"
+    ]
+  },
+  {
+    "id": "ICE-4",
+    "ticker": "ICE",
+    "type": "risk",
+    "question": "What risks come with ICE owning a crypto custody business?",
+    "answer_phrases": [
+      "ICE Digital Trust",
+      "digital asset custody"
+    ]
+  },
+  {
+    "id": "ICE-5",
+    "ticker": "ICE",
+    "type": "regulation",
+    "question": "What ongoing obligations does ICE have to the FTC because of the Black Knight merger?",
+    "answer_phrases": [
+      "Consent Order we entered into with the FTC",
+      "FTC Consent Order"
+    ]
+  },
+  {
+    "id": "ICE-6",
+    "ticker": "ICE",
+    "type": "acquisition",
+    "question": "Has the MarketAxess acquisition cleared antitrust review, and when does ICE expect it to close?",
+    "answer_phrases": [
+      "first quarter of 2027"
+    ]
+  },
+  {
+    "id": "CME-1",
+    "ticker": "CME",
+    "type": "strategy",
+    "question": "When will CME let customers trade its crypto futures around the clock?",
+    "answer_phrases": [
+      "24/7 trading for our entire crypto suite"
+    ]
+  },
+  {
+    "id": "CME-2",
+    "ticker": "CME",
+    "type": "strategy",
+    "question": "Which CME systems are being moved to the cloud, and when will that migration finish?",
+    "answer_phrases": [
+      "migration of the applications supporting clearing"
+    ]
+  },
+  {
+    "id": "CME-3",
+    "ticker": "CME",
+    "type": "risk",
+    "question": "What happens to CME's finances if a member of its clearing house fails to meet its obligations?",
+    "answer_phrases": [
+      "clearing firm defaults"
+    ]
+  },
+  {
+    "id": "CME-4",
+    "ticker": "CME",
+    "type": "results",
+    "question": "Why did CME's technology support expenses increase in 2026?",
+    "answer_phrases": [
+      "Google Cloud transformation project"
+    ]
+  },
+  {
+    "id": "CME-5",
+    "ticker": "CME",
+    "type": "operations",
+    "question": "Which CME businesses earn revenue from cash markets in bonds and foreign exchange?",
+    "answer_phrases": [
+      "BrokerTec Americas"
+    ]
+  },
+  {
+    "id": "CME-6",
+    "ticker": "CME",
+    "type": "strategy",
+    "question": "Does CME offer prediction-market style event contracts?",
+    "answer_phrases": [
+      "event contracts"
+    ]
+  },
+  {
+    "id": "NDAQ-1",
+    "ticker": "NDAQ",
+    "type": "operations",
+    "question": "What does Nasdaq's anti-financial-crime software do and how many banks use it?",
+    "answer_phrases": [
+      "Verafin"
+    ]
+  },
+  {
+    "id": "NDAQ-2",
+    "ticker": "NDAQ",
+    "type": "strategy",
+    "question": "What did Nasdaq do with its Nordic power derivatives business?",
+    "answer_phrases": [
+      "Nordic power futures"
+    ]
+  },
+  {
+    "id": "NDAQ-3",
+    "ticker": "NDAQ",
+    "type": "acquisition",
+    "question": "How was Nasdaq executive pay linked to integrating Adenza?",
+    "answer_phrases": [
+      "integration actions in connection with the Adenza acquisition"
+    ]
+  },
+  {
+    "id": "NDAQ-4",
+    "ticker": "NDAQ",
+    "type": "operations",
+    "question": "What business segments does Nasdaq report?",
+    "answer_phrases": [
+      "Capital Access Platforms, Financial Technology and Market Services"
+    ]
+  },
+  {
+    "id": "NDAQ-5",
+    "ticker": "NDAQ",
+    "type": "strategy",
+    "question": "How does Nasdaq view AI and other new technologies as opportunities?",
+    "answer_phrases": [
+      "artificial intelligence"
+    ]
+  },
+  {
+    "id": "NDAQ-6",
+    "ticker": "NDAQ",
+    "type": "operations",
+    "question": "Which products make up Nasdaq's Capital Markets Technology business?",
+    "answer_phrases": [
+      "Calypso"
+    ]
+  },
+  {
+    "id": "CBOE-1",
+    "ticker": "CBOE",
+    "type": "strategy",
+    "question": "Why did Cboe shut down its equities business in Japan?",
+    "answer_phrases": [
+      "wind down of its Japanese equities business"
+    ]
+  },
+  {
+    "id": "CBOE-2",
+    "ticker": "CBOE",
+    "type": "acquisition",
+    "question": "Who is buying Cboe's Australian and Canadian exchanges, and for how much?",
+    "answer_phrases": [
+      "TMX"
+    ]
+  },
+  {
+    "id": "CBOE-3",
+    "ticker": "CBOE",
+    "type": "strategy",
+    "question": "What prediction market products has Cboe launched?",
+    "answer_phrases": [
+      "Cboe Predicts"
+    ]
+  },
+  {
+    "id": "CBOE-4",
+    "ticker": "CBOE",
+    "type": "operations",
+    "question": "How many hours a week can customers trade SPX options?",
+    "answer_phrases": [
+      "24x5"
+    ]
+  },
+  {
+    "id": "CBOE-5",
+    "ticker": "CBOE",
+    "type": "operations",
+    "question": "What does Cboe's Futures segment include?",
+    "answer_phrases": [
+      "VIX futures"
+    ]
+  },
+  {
+    "id": "CBOE-6",
+    "ticker": "CBOE",
+    "type": "strategy",
+    "question": "How long will Cboe keep its exclusive right to list S&P 500 index options?",
+    "answer_phrases": [
+      "through 2051",
+      "25-year extension"
+    ]
+  },
+  {
+    "id": "CMP-1",
+    "type": "comparison",
+    "tickers": [
+      "ICE",
+      "CME",
+      "CBOE"
+    ],
+    "question": "How are ICE, CME and Cboe each getting into prediction markets?",
+    "answer_phrases": {
+      "ICE": [
+        "Polymarket",
+        "prediction market"
+      ],
+      "CME": [
+        "event contracts",
+        "prediction market"
+      ],
+      "CBOE": [
+        "Cboe Predicts"
+      ]
+    }
+  },
+  {
+    "id": "CMP-2",
+    "type": "comparison",
+    "tickers": [
+      "CME",
+      "CBOE"
+    ],
+    "question": "How are CME and Cboe extending trading hours beyond the regular session?",
+    "answer_phrases": {
+      "CME": [
+        "24/7 trading"
+      ],
+      "CBOE": [
+        "24x5"
+      ]
+    }
+  },
+  {
+    "id": "CMP-3",
+    "type": "comparison",
+    "tickers": [
+      "ICE",
+      "NDAQ"
+    ],
+    "question": "How are ICE and Nasdaq integrating their largest recent acquisitions?",
+    "answer_phrases": {
+      "ICE": [
+        "integrate the business of Black Knight"
+      ],
+      "NDAQ": [
+        "Adenza integration",
+        "integration of Adenza"
+      ]
+    }
+  },
+  {
+    "id": "CMP-4",
+    "type": "comparison",
+    "tickers": [
+      "NDAQ",
+      "CBOE"
+    ],
+    "question": "Which businesses have Nasdaq and Cboe recently exited or sold?",
+    "answer_phrases": {
+      "NDAQ": [
+        "Nordic power futures",
+        "divestiture"
+      ],
+      "CBOE": [
+        "wind down of its Japanese equities business",
+        "TMX"
+      ]
+    }
+  },
+  {
+    "id": "CMP-5",
+    "type": "comparison",
+    "tickers": [
+      "ICE",
+      "NDAQ"
+    ],
+    "question": "How do ICE and Nasdaq describe the risks and opportunities of AI?",
+    "answer_phrases": {
+      "ICE": [
+        "artificial intelligence"
+      ],
+      "NDAQ": [
+        "artificial intelligence"
+      ]
+    }
+  },
+  {
+    "id": "CMP-6",
+    "type": "comparison",
+    "tickers": [
+      "ICE",
+      "CME"
+    ],
+    "question": "How do ICE and CME describe the risk of a clearing member defaulting?",
+    "answer_phrases": {
+      "ICE": [
+        "defaults by clearing members",
+        "clearing member default"
+      ],
+      "CME": [
+        "clearing firm defaults"
+      ]
+    }
+  },
+  {
+    "id": "SPGI-1",
+    "ticker": "SPGI",
+    "type": "acquisition",
+    "question": "Why did S&P Global merge with IHS Markit, and what did the combination add?",
+    "answer_phrases": [
+      "IHS Markit"
+    ]
+  },
+  {
+    "id": "MCO-1",
+    "ticker": "MCO",
+    "type": "acquisition",
+    "question": "What did Moody's acquire to expand its data on private companies?",
+    "answer_phrases": [
+      "Bureau van Dijk"
+    ]
+  },
+  {
+    "id": "MSCI-1",
+    "ticker": "MSCI",
+    "type": "acquisition",
+    "question": "What private-markets data business did MSCI acquire?",
+    "answer_phrases": [
+      "Burgiss"
+    ]
+  },
+  {
+    "id": "FDS-1",
+    "ticker": "FDS",
+    "type": "acquisition",
+    "question": "What securities identifier business did FactSet acquire?",
+    "answer_phrases": [
+      "CUSIP Global Services"
+    ]
+  },
+  {
+    "id": "TW-1",
+    "ticker": "TW",
+    "type": "acquisition",
+    "question": "Which Australian trading platform did Tradeweb acquire?",
+    "answer_phrases": [
+      "Yieldbroker"
+    ]
+  },
+  {
+    "id": "MKTX-1",
+    "ticker": "MKTX",
+    "type": "acquisition",
+    "question": "Which algorithmic trading firm did MarketAxess acquire?",
+    "answer_phrases": [
+      "Pragma"
+    ]
+  },
+  {
+    "id": "BLND-1",
+    "ticker": "BLND",
+    "type": "acquisition",
+    "question": "What title insurance business did Blend Labs acquire?",
+    "answer_phrases": [
+      "Title365"
+    ]
+  },
+  {
+    "id": "NCNO-1",
+    "ticker": "NCNO",
+    "type": "acquisition",
+    "question": "Which mortgage software company did nCino acquire?",
+    "answer_phrases": [
+      "SimpleNexus"
+    ]
+  },
+  {
+    "id": "ICE-H1",
+    "ticker": "ICE",
+    "type": "history",
+    "question": "How did ICE describe its acquisition of NYSE Euronext?",
+    "answer_phrases": [
+      "NYSE Euronext"
+    ],
+    "year_from": 2013,
+    "year_to": 2014
+  },
+  {
+    "id": "CME-H1",
+    "ticker": "CME",
+    "type": "history",
+    "question": "Which grain futures exchange did CME acquire in 2012?",
+    "answer_phrases": [
+      "Kansas City Board of Trade",
+      "KCBT"
+    ],
+    "year_from": 2012,
+    "year_to": 2013
+  },
+  {
+    "id": "NDAQ-H1",
+    "ticker": "NDAQ",
+    "type": "history",
+    "question": "What electronic Treasury trading platform did Nasdaq buy from BGC Partners?",
+    "answer_phrases": [
+      "eSpeed"
+    ],
+    "year_from": 2013,
+    "year_to": 2014
+  },
+  {
+    "id": "SPGI-H1",
+    "ticker": "SPGI",
+    "type": "history",
+    "question": "Which education business did McGraw-Hill sell in 2012 and 2013?",
+    "answer_phrases": [
+      "McGraw-Hill Education"
+    ],
+    "year_from": 2012,
+    "year_to": 2013
+  },
+  {
+    "id": "CBOE-H1",
+    "ticker": "CBOE",
+    "type": "history",
+    "question": "When did CBOE Holdings complete its initial public offering?",
+    "answer_phrases": [
+      "initial public offering"
+    ],
+    "year_from": 2010,
+    "year_to": 2011
+  }
+]
