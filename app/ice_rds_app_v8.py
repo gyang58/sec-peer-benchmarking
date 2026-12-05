@@ -85,9 +85,9 @@ OVERVIEW_METRICS = ("Revenue", "Cost of Revenue", "Gross Profit", "Operating Cas
                     "Acquisition Spending Net of Cash Acquired",
                     "Common Stock Repurchases", "Dividends Paid")
 # Numbers from the document pipeline for the summary row (update when the pipeline changes).
-SEC_FILINGS_READ = 233
-MONGO_DOCUMENTS = 307
-QDRANT_CHUNKS = None   # fill in the number of chunks in Qdrant to show it instead
+SEC_FILINGS_READ = 2974          # 2,614 focus peers + 81 ICE 2009-2013 + 279 other companies' 10-Ks
+MONGO_DOCUMENTS = 5703           # section documents in MongoDB (check in Compass)
+QDRANT_CHUNKS = 128179           # 80,034 filings_fixed + 48,145 filings_others
 YEAR_END_ANCHORS = ("Revenue", "Net Income Attributable to Parent")
 MAX_ROWS = 50_000
 MAX_SECONDS = 30
