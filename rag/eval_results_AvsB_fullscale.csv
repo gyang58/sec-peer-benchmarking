@@ -1,0 +1,173 @@
+id,type,question,strategy,mode,rank,hit1,hit3,hit5,hit10,rr
+ICE-1,risk,"What new Treasury-related service did the SEC approve for ICE Clear Credit, and what risks does ICE see in it?",A: section,no filter,1,1,1,1,1,1.0
+ICE-2,acquisition,How much is ICE paying to buy MarketAxess?,A: section,no filter,1,1,1,1,1,1.0
+ICE-3,acquisition,How is ICE paying for the MarketAxess deal - what loans or credit facilities is it using?,A: section,no filter,1,1,1,1,1,1.0
+ICE-4,risk,What risks come with ICE owning a crypto custody business?,A: section,no filter,1,1,1,1,1,1.0
+ICE-5,regulation,What ongoing obligations does ICE have to the FTC because of the Black Knight merger?,A: section,no filter,-,0,0,0,0,0.0
+ICE-6,acquisition,"Has the MarketAxess acquisition cleared antitrust review, and when does ICE expect it to close?",A: section,no filter,1,1,1,1,1,1.0
+CME-1,strategy,When will CME let customers trade its crypto futures around the clock?,A: section,no filter,-,0,0,0,0,0.0
+CME-2,strategy,"Which CME systems are being moved to the cloud, and when will that migration finish?",A: section,no filter,1,1,1,1,1,1.0
+CME-3,risk,What happens to CME's finances if a member of its clearing house fails to meet its obligations?,A: section,no filter,-,0,0,0,0,0.0
+CME-4,results,Why did CME's technology support expenses increase in 2026?,A: section,no filter,1,1,1,1,1,1.0
+CME-5,operations,Which CME businesses earn revenue from cash markets in bonds and foreign exchange?,A: section,no filter,-,0,0,0,0,0.0
+CME-6,strategy,Does CME offer prediction-market style event contracts?,A: section,no filter,-,0,0,0,0,0.0
+NDAQ-1,operations,What does Nasdaq's anti-financial-crime software do and how many banks use it?,A: section,no filter,4,0,0,1,1,0.25
+NDAQ-2,strategy,What did Nasdaq do with its Nordic power derivatives business?,A: section,no filter,-,0,0,0,0,0.0
+NDAQ-3,acquisition,How was Nasdaq executive pay linked to integrating Adenza?,A: section,no filter,-,0,0,0,0,0.0
+NDAQ-4,operations,What business segments does Nasdaq report?,A: section,no filter,-,0,0,0,0,0.0
+NDAQ-5,strategy,How does Nasdaq view AI and other new technologies as opportunities?,A: section,no filter,9,0,0,0,1,0.111
+NDAQ-6,operations,Which products make up Nasdaq's Capital Markets Technology business?,A: section,no filter,-,0,0,0,0,0.0
+CBOE-1,strategy,Why did Cboe shut down its equities business in Japan?,A: section,no filter,2,0,1,1,1,0.5
+CBOE-2,acquisition,"Who is buying Cboe's Australian and Canadian exchanges, and for how much?",A: section,no filter,-,0,0,0,0,0.0
+CBOE-3,strategy,What prediction market products has Cboe launched?,A: section,no filter,-,0,0,0,0,0.0
+CBOE-4,operations,How many hours a week can customers trade SPX options?,A: section,no filter,1,1,1,1,1,1.0
+CBOE-5,operations,What does Cboe's Futures segment include?,A: section,no filter,1,1,1,1,1,1.0
+CBOE-6,strategy,How long will Cboe keep its exclusive right to list S&P 500 index options?,A: section,no filter,7,0,0,0,1,0.143
+CMP-1,comparison,"How are ICE, CME and Cboe each getting into prediction markets?",A: section,no filter,ICE:- CME:- CBOE:-,0,0,0,0,0.0
+CMP-2,comparison,How are CME and Cboe extending trading hours beyond the regular session?,A: section,no filter,CME:- CBOE:-,0,0,0,0,0.0
+CMP-3,comparison,How are ICE and Nasdaq integrating their largest recent acquisitions?,A: section,no filter,ICE:- NDAQ:-,0,0,0,0,0.0
+CMP-4,comparison,Which businesses have Nasdaq and Cboe recently exited or sold?,A: section,no filter,NDAQ:- CBOE:-,0,0,0,0,0.0
+CMP-5,comparison,How do ICE and Nasdaq describe the risks and opportunities of AI?,A: section,no filter,ICE:1 NDAQ:-,0,0,0,0,0.5
+CMP-6,comparison,How do ICE and CME describe the risk of a clearing member defaulting?,A: section,no filter,ICE:1 CME:-,0,0,0,0,0.5
+SPGI-1,acquisition,"Why did S&P Global merge with IHS Markit, and what did the combination add?",A: section,no filter,1,1,1,1,1,1.0
+MCO-1,acquisition,What did Moody's acquire to expand its data on private companies?,A: section,no filter,1,1,1,1,1,1.0
+MSCI-1,acquisition,What private-markets data business did MSCI acquire?,A: section,no filter,3,0,1,1,1,0.333
+FDS-1,acquisition,What securities identifier business did FactSet acquire?,A: section,no filter,-,0,0,0,0,0.0
+TW-1,acquisition,Which Australian trading platform did Tradeweb acquire?,A: section,no filter,1,1,1,1,1,1.0
+MKTX-1,acquisition,Which algorithmic trading firm did MarketAxess acquire?,A: section,no filter,1,1,1,1,1,1.0
+BLND-1,acquisition,What title insurance business did Blend Labs acquire?,A: section,no filter,1,1,1,1,1,1.0
+NCNO-1,acquisition,Which mortgage software company did nCino acquire?,A: section,no filter,1,1,1,1,1,1.0
+ICE-H1,history,How did ICE describe its acquisition of NYSE Euronext?,A: section,no filter,1,1,1,1,1,1.0
+CME-H1,history,Which grain futures exchange did CME acquire in 2012?,A: section,no filter,1,1,1,1,1,1.0
+NDAQ-H1,history,What electronic Treasury trading platform did Nasdaq buy from BGC Partners?,A: section,no filter,1,1,1,1,1,1.0
+SPGI-H1,history,Which education business did McGraw-Hill sell in 2012 and 2013?,A: section,no filter,1,1,1,1,1,1.0
+CBOE-H1,history,When did CBOE Holdings complete its initial public offering?,A: section,no filter,1,1,1,1,1,1.0
+ICE-1,risk,"What new Treasury-related service did the SEC approve for ICE Clear Credit, and what risks does ICE see in it?",A: section,ticker filter,1,1,1,1,1,1.0
+ICE-2,acquisition,How much is ICE paying to buy MarketAxess?,A: section,ticker filter,1,1,1,1,1,1.0
+ICE-3,acquisition,How is ICE paying for the MarketAxess deal - what loans or credit facilities is it using?,A: section,ticker filter,1,1,1,1,1,1.0
+ICE-4,risk,What risks come with ICE owning a crypto custody business?,A: section,ticker filter,1,1,1,1,1,1.0
+ICE-5,regulation,What ongoing obligations does ICE have to the FTC because of the Black Knight merger?,A: section,ticker filter,-,0,0,0,0,0.0
+ICE-6,acquisition,"Has the MarketAxess acquisition cleared antitrust review, and when does ICE expect it to close?",A: section,ticker filter,1,1,1,1,1,1.0
+CME-1,strategy,When will CME let customers trade its crypto futures around the clock?,A: section,ticker filter,-,0,0,0,0,0.0
+CME-2,strategy,"Which CME systems are being moved to the cloud, and when will that migration finish?",A: section,ticker filter,1,1,1,1,1,1.0
+CME-3,risk,What happens to CME's finances if a member of its clearing house fails to meet its obligations?,A: section,ticker filter,-,0,0,0,0,0.0
+CME-4,results,Why did CME's technology support expenses increase in 2026?,A: section,ticker filter,1,1,1,1,1,1.0
+CME-5,operations,Which CME businesses earn revenue from cash markets in bonds and foreign exchange?,A: section,ticker filter,-,0,0,0,0,0.0
+CME-6,strategy,Does CME offer prediction-market style event contracts?,A: section,ticker filter,-,0,0,0,0,0.0
+NDAQ-1,operations,What does Nasdaq's anti-financial-crime software do and how many banks use it?,A: section,ticker filter,4,0,0,1,1,0.25
+NDAQ-2,strategy,What did Nasdaq do with its Nordic power derivatives business?,A: section,ticker filter,-,0,0,0,0,0.0
+NDAQ-3,acquisition,How was Nasdaq executive pay linked to integrating Adenza?,A: section,ticker filter,-,0,0,0,0,0.0
+NDAQ-4,operations,What business segments does Nasdaq report?,A: section,ticker filter,-,0,0,0,0,0.0
+NDAQ-5,strategy,How does Nasdaq view AI and other new technologies as opportunities?,A: section,ticker filter,9,0,0,0,1,0.111
+NDAQ-6,operations,Which products make up Nasdaq's Capital Markets Technology business?,A: section,ticker filter,-,0,0,0,0,0.0
+CBOE-1,strategy,Why did Cboe shut down its equities business in Japan?,A: section,ticker filter,2,0,1,1,1,0.5
+CBOE-2,acquisition,"Who is buying Cboe's Australian and Canadian exchanges, and for how much?",A: section,ticker filter,-,0,0,0,0,0.0
+CBOE-3,strategy,What prediction market products has Cboe launched?,A: section,ticker filter,-,0,0,0,0,0.0
+CBOE-4,operations,How many hours a week can customers trade SPX options?,A: section,ticker filter,1,1,1,1,1,1.0
+CBOE-5,operations,What does Cboe's Futures segment include?,A: section,ticker filter,1,1,1,1,1,1.0
+CBOE-6,strategy,How long will Cboe keep its exclusive right to list S&P 500 index options?,A: section,ticker filter,7,0,0,0,1,0.143
+CMP-1,comparison,"How are ICE, CME and Cboe each getting into prediction markets?",A: section,ticker filter,ICE:1 CME:- CBOE:-,0,0,0,0,0.333
+CMP-2,comparison,How are CME and Cboe extending trading hours beyond the regular session?,A: section,ticker filter,CME:- CBOE:-,0,0,0,0,0.0
+CMP-3,comparison,How are ICE and Nasdaq integrating their largest recent acquisitions?,A: section,ticker filter,ICE:- NDAQ:-,0,0,0,0,0.0
+CMP-4,comparison,Which businesses have Nasdaq and Cboe recently exited or sold?,A: section,ticker filter,NDAQ:- CBOE:-,0,0,0,0,0.0
+CMP-5,comparison,How do ICE and Nasdaq describe the risks and opportunities of AI?,A: section,ticker filter,ICE:1 NDAQ:-,0,0,0,0,0.5
+CMP-6,comparison,How do ICE and CME describe the risk of a clearing member defaulting?,A: section,ticker filter,ICE:1 CME:2,0,1,1,1,0.75
+SPGI-1,acquisition,"Why did S&P Global merge with IHS Markit, and what did the combination add?",A: section,ticker filter,1,1,1,1,1,1.0
+MCO-1,acquisition,What did Moody's acquire to expand its data on private companies?,A: section,ticker filter,1,1,1,1,1,1.0
+MSCI-1,acquisition,What private-markets data business did MSCI acquire?,A: section,ticker filter,3,0,1,1,1,0.333
+FDS-1,acquisition,What securities identifier business did FactSet acquire?,A: section,ticker filter,-,0,0,0,0,0.0
+TW-1,acquisition,Which Australian trading platform did Tradeweb acquire?,A: section,ticker filter,1,1,1,1,1,1.0
+MKTX-1,acquisition,Which algorithmic trading firm did MarketAxess acquire?,A: section,ticker filter,1,1,1,1,1,1.0
+BLND-1,acquisition,What title insurance business did Blend Labs acquire?,A: section,ticker filter,1,1,1,1,1,1.0
+NCNO-1,acquisition,Which mortgage software company did nCino acquire?,A: section,ticker filter,1,1,1,1,1,1.0
+ICE-H1,history,How did ICE describe its acquisition of NYSE Euronext?,A: section,ticker filter,1,1,1,1,1,1.0
+CME-H1,history,Which grain futures exchange did CME acquire in 2012?,A: section,ticker filter,1,1,1,1,1,1.0
+NDAQ-H1,history,What electronic Treasury trading platform did Nasdaq buy from BGC Partners?,A: section,ticker filter,1,1,1,1,1,1.0
+SPGI-H1,history,Which education business did McGraw-Hill sell in 2012 and 2013?,A: section,ticker filter,1,1,1,1,1,1.0
+CBOE-H1,history,When did CBOE Holdings complete its initial public offering?,A: section,ticker filter,1,1,1,1,1,1.0
+ICE-1,risk,"What new Treasury-related service did the SEC approve for ICE Clear Credit, and what risks does ICE see in it?",B: fixed,no filter,1,1,1,1,1,1.0
+ICE-2,acquisition,How much is ICE paying to buy MarketAxess?,B: fixed,no filter,1,1,1,1,1,1.0
+ICE-3,acquisition,How is ICE paying for the MarketAxess deal - what loans or credit facilities is it using?,B: fixed,no filter,1,1,1,1,1,1.0
+ICE-4,risk,What risks come with ICE owning a crypto custody business?,B: fixed,no filter,1,1,1,1,1,1.0
+ICE-5,regulation,What ongoing obligations does ICE have to the FTC because of the Black Knight merger?,B: fixed,no filter,-,0,0,0,0,0.0
+ICE-6,acquisition,"Has the MarketAxess acquisition cleared antitrust review, and when does ICE expect it to close?",B: fixed,no filter,-,0,0,0,0,0.0
+CME-1,strategy,When will CME let customers trade its crypto futures around the clock?,B: fixed,no filter,-,0,0,0,0,0.0
+CME-2,strategy,"Which CME systems are being moved to the cloud, and when will that migration finish?",B: fixed,no filter,1,1,1,1,1,1.0
+CME-3,risk,What happens to CME's finances if a member of its clearing house fails to meet its obligations?,B: fixed,no filter,1,1,1,1,1,1.0
+CME-4,results,Why did CME's technology support expenses increase in 2026?,B: fixed,no filter,1,1,1,1,1,1.0
+CME-5,operations,Which CME businesses earn revenue from cash markets in bonds and foreign exchange?,B: fixed,no filter,4,0,0,1,1,0.25
+CME-6,strategy,Does CME offer prediction-market style event contracts?,B: fixed,no filter,1,1,1,1,1,1.0
+NDAQ-1,operations,What does Nasdaq's anti-financial-crime software do and how many banks use it?,B: fixed,no filter,2,0,1,1,1,0.5
+NDAQ-2,strategy,What did Nasdaq do with its Nordic power derivatives business?,B: fixed,no filter,5,0,0,1,1,0.2
+NDAQ-3,acquisition,How was Nasdaq executive pay linked to integrating Adenza?,B: fixed,no filter,-,0,0,0,0,0.0
+NDAQ-4,operations,What business segments does Nasdaq report?,B: fixed,no filter,-,0,0,0,0,0.0
+NDAQ-5,strategy,How does Nasdaq view AI and other new technologies as opportunities?,B: fixed,no filter,2,0,1,1,1,0.5
+NDAQ-6,operations,Which products make up Nasdaq's Capital Markets Technology business?,B: fixed,no filter,-,0,0,0,0,0.0
+CBOE-1,strategy,Why did Cboe shut down its equities business in Japan?,B: fixed,no filter,3,0,1,1,1,0.333
+CBOE-2,acquisition,"Who is buying Cboe's Australian and Canadian exchanges, and for how much?",B: fixed,no filter,1,1,1,1,1,1.0
+CBOE-3,strategy,What prediction market products has Cboe launched?,B: fixed,no filter,6,0,0,0,1,0.167
+CBOE-4,operations,How many hours a week can customers trade SPX options?,B: fixed,no filter,1,1,1,1,1,1.0
+CBOE-5,operations,What does Cboe's Futures segment include?,B: fixed,no filter,2,0,1,1,1,0.5
+CBOE-6,strategy,How long will Cboe keep its exclusive right to list S&P 500 index options?,B: fixed,no filter,4,0,0,1,1,0.25
+CMP-1,comparison,"How are ICE, CME and Cboe each getting into prediction markets?",B: fixed,no filter,ICE:- CME:- CBOE:-,0,0,0,0,0.0
+CMP-2,comparison,How are CME and Cboe extending trading hours beyond the regular session?,B: fixed,no filter,CME:- CBOE:-,0,0,0,0,0.0
+CMP-3,comparison,How are ICE and Nasdaq integrating their largest recent acquisitions?,B: fixed,no filter,ICE:- NDAQ:-,0,0,0,0,0.0
+CMP-4,comparison,Which businesses have Nasdaq and Cboe recently exited or sold?,B: fixed,no filter,NDAQ:- CBOE:-,0,0,0,0,0.0
+CMP-5,comparison,How do ICE and Nasdaq describe the risks and opportunities of AI?,B: fixed,no filter,ICE:2 NDAQ:2,0,1,1,1,0.5
+CMP-6,comparison,How do ICE and CME describe the risk of a clearing member defaulting?,B: fixed,no filter,ICE:5 CME:1,0,0,1,1,0.6
+SPGI-1,acquisition,"Why did S&P Global merge with IHS Markit, and what did the combination add?",B: fixed,no filter,1,1,1,1,1,1.0
+MCO-1,acquisition,What did Moody's acquire to expand its data on private companies?,B: fixed,no filter,1,1,1,1,1,1.0
+MSCI-1,acquisition,What private-markets data business did MSCI acquire?,B: fixed,no filter,6,0,0,0,1,0.167
+FDS-1,acquisition,What securities identifier business did FactSet acquire?,B: fixed,no filter,-,0,0,0,0,0.0
+TW-1,acquisition,Which Australian trading platform did Tradeweb acquire?,B: fixed,no filter,2,0,1,1,1,0.5
+MKTX-1,acquisition,Which algorithmic trading firm did MarketAxess acquire?,B: fixed,no filter,1,1,1,1,1,1.0
+BLND-1,acquisition,What title insurance business did Blend Labs acquire?,B: fixed,no filter,1,1,1,1,1,1.0
+NCNO-1,acquisition,Which mortgage software company did nCino acquire?,B: fixed,no filter,1,1,1,1,1,1.0
+ICE-H1,history,How did ICE describe its acquisition of NYSE Euronext?,B: fixed,no filter,1,1,1,1,1,1.0
+CME-H1,history,Which grain futures exchange did CME acquire in 2012?,B: fixed,no filter,1,1,1,1,1,1.0
+NDAQ-H1,history,What electronic Treasury trading platform did Nasdaq buy from BGC Partners?,B: fixed,no filter,1,1,1,1,1,1.0
+SPGI-H1,history,Which education business did McGraw-Hill sell in 2012 and 2013?,B: fixed,no filter,1,1,1,1,1,1.0
+CBOE-H1,history,When did CBOE Holdings complete its initial public offering?,B: fixed,no filter,1,1,1,1,1,1.0
+ICE-1,risk,"What new Treasury-related service did the SEC approve for ICE Clear Credit, and what risks does ICE see in it?",B: fixed,ticker filter,1,1,1,1,1,1.0
+ICE-2,acquisition,How much is ICE paying to buy MarketAxess?,B: fixed,ticker filter,1,1,1,1,1,1.0
+ICE-3,acquisition,How is ICE paying for the MarketAxess deal - what loans or credit facilities is it using?,B: fixed,ticker filter,1,1,1,1,1,1.0
+ICE-4,risk,What risks come with ICE owning a crypto custody business?,B: fixed,ticker filter,1,1,1,1,1,1.0
+ICE-5,regulation,What ongoing obligations does ICE have to the FTC because of the Black Knight merger?,B: fixed,ticker filter,-,0,0,0,0,0.0
+ICE-6,acquisition,"Has the MarketAxess acquisition cleared antitrust review, and when does ICE expect it to close?",B: fixed,ticker filter,-,0,0,0,0,0.0
+CME-1,strategy,When will CME let customers trade its crypto futures around the clock?,B: fixed,ticker filter,-,0,0,0,0,0.0
+CME-2,strategy,"Which CME systems are being moved to the cloud, and when will that migration finish?",B: fixed,ticker filter,1,1,1,1,1,1.0
+CME-3,risk,What happens to CME's finances if a member of its clearing house fails to meet its obligations?,B: fixed,ticker filter,1,1,1,1,1,1.0
+CME-4,results,Why did CME's technology support expenses increase in 2026?,B: fixed,ticker filter,1,1,1,1,1,1.0
+CME-5,operations,Which CME businesses earn revenue from cash markets in bonds and foreign exchange?,B: fixed,ticker filter,4,0,0,1,1,0.25
+CME-6,strategy,Does CME offer prediction-market style event contracts?,B: fixed,ticker filter,1,1,1,1,1,1.0
+NDAQ-1,operations,What does Nasdaq's anti-financial-crime software do and how many banks use it?,B: fixed,ticker filter,2,0,1,1,1,0.5
+NDAQ-2,strategy,What did Nasdaq do with its Nordic power derivatives business?,B: fixed,ticker filter,5,0,0,1,1,0.2
+NDAQ-3,acquisition,How was Nasdaq executive pay linked to integrating Adenza?,B: fixed,ticker filter,-,0,0,0,0,0.0
+NDAQ-4,operations,What business segments does Nasdaq report?,B: fixed,ticker filter,-,0,0,0,0,0.0
+NDAQ-5,strategy,How does Nasdaq view AI and other new technologies as opportunities?,B: fixed,ticker filter,2,0,1,1,1,0.5
+NDAQ-6,operations,Which products make up Nasdaq's Capital Markets Technology business?,B: fixed,ticker filter,-,0,0,0,0,0.0
+CBOE-1,strategy,Why did Cboe shut down its equities business in Japan?,B: fixed,ticker filter,3,0,1,1,1,0.333
+CBOE-2,acquisition,"Who is buying Cboe's Australian and Canadian exchanges, and for how much?",B: fixed,ticker filter,1,1,1,1,1,1.0
+CBOE-3,strategy,What prediction market products has Cboe launched?,B: fixed,ticker filter,6,0,0,0,1,0.167
+CBOE-4,operations,How many hours a week can customers trade SPX options?,B: fixed,ticker filter,1,1,1,1,1,1.0
+CBOE-5,operations,What does Cboe's Futures segment include?,B: fixed,ticker filter,2,0,1,1,1,0.5
+CBOE-6,strategy,How long will Cboe keep its exclusive right to list S&P 500 index options?,B: fixed,ticker filter,4,0,0,1,1,0.25
+CMP-1,comparison,"How are ICE, CME and Cboe each getting into prediction markets?",B: fixed,ticker filter,ICE:1 CME:- CBOE:-,0,0,0,0,0.333
+CMP-2,comparison,How are CME and Cboe extending trading hours beyond the regular session?,B: fixed,ticker filter,CME:- CBOE:-,0,0,0,0,0.0
+CMP-3,comparison,How are ICE and Nasdaq integrating their largest recent acquisitions?,B: fixed,ticker filter,ICE:- NDAQ:-,0,0,0,0,0.0
+CMP-4,comparison,Which businesses have Nasdaq and Cboe recently exited or sold?,B: fixed,ticker filter,NDAQ:3 CBOE:-,0,0,0,0,0.167
+CMP-5,comparison,How do ICE and Nasdaq describe the risks and opportunities of AI?,B: fixed,ticker filter,ICE:2 NDAQ:2,0,1,1,1,0.5
+CMP-6,comparison,How do ICE and CME describe the risk of a clearing member defaulting?,B: fixed,ticker filter,ICE:5 CME:1,0,0,1,1,0.6
+SPGI-1,acquisition,"Why did S&P Global merge with IHS Markit, and what did the combination add?",B: fixed,ticker filter,1,1,1,1,1,1.0
+MCO-1,acquisition,What did Moody's acquire to expand its data on private companies?,B: fixed,ticker filter,1,1,1,1,1,1.0
+MSCI-1,acquisition,What private-markets data business did MSCI acquire?,B: fixed,ticker filter,6,0,0,0,1,0.167
+FDS-1,acquisition,What securities identifier business did FactSet acquire?,B: fixed,ticker filter,-,0,0,0,0,0.0
+TW-1,acquisition,Which Australian trading platform did Tradeweb acquire?,B: fixed,ticker filter,2,0,1,1,1,0.5
+MKTX-1,acquisition,Which algorithmic trading firm did MarketAxess acquire?,B: fixed,ticker filter,1,1,1,1,1,1.0
+BLND-1,acquisition,What title insurance business did Blend Labs acquire?,B: fixed,ticker filter,1,1,1,1,1,1.0
+NCNO-1,acquisition,Which mortgage software company did nCino acquire?,B: fixed,ticker filter,1,1,1,1,1,1.0
+ICE-H1,history,How did ICE describe its acquisition of NYSE Euronext?,B: fixed,ticker filter,1,1,1,1,1,1.0
+CME-H1,history,Which grain futures exchange did CME acquire in 2012?,B: fixed,ticker filter,1,1,1,1,1,1.0
+NDAQ-H1,history,What electronic Treasury trading platform did Nasdaq buy from BGC Partners?,B: fixed,ticker filter,1,1,1,1,1,1.0
+SPGI-H1,history,Which education business did McGraw-Hill sell in 2012 and 2013?,B: fixed,ticker filter,1,1,1,1,1,1.0
+CBOE-H1,history,When did CBOE Holdings complete its initial public offering?,B: fixed,ticker filter,1,1,1,1,1,1.0
